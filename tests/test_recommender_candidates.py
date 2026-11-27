@@ -35,6 +35,11 @@ def test_generate_candidates_respects_constraints():
 
     assert not candidates.empty
     assert (candidates["changed_groups"] <= 2).all()
+    assert (candidates["total_changes"] >= candidates["changed_groups"]).all()
+    time_only = candidates.loc[candidates["change_type"].eq("time-30min")]
+    assert not time_only.empty
+    assert time_only.iloc[0]["changed_groups"] == 0
+    assert time_only.iloc[0]["total_changes"] == 1
     assert (candidates["carbs_g"] >= 20.0).all()
     assert (candidates["calorie_ratio"] >= 0.70).all()
     assert (candidates["calorie_ratio"] - 1.0).abs().max() <= 0.15
@@ -74,3 +79,14 @@ def test_generate_candidates_returns_no_change_when_all_are_extreme():
     assert len(candidates) == 1
     assert candidates.iloc[0]["kind"] == "sem_mudanca"
     assert candidates.iloc[0]["change_type"] == "no_change"
+
+
+def test_generate_candidates_records_relaxed_tolerance():
+    candidates = generate_candidates(
+        typical_row(),
+        tolerance=-0.01,
+        relaxed_tolerance=0.15,
+    )
+
+    relaxed = candidates.loc[candidates["tolerance"].eq(0.15)]
+    assert not relaxed.empty

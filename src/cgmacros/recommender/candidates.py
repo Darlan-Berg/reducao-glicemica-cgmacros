@@ -30,6 +30,7 @@ OUTPUT_COLUMNS = [
     "fat_adjust_g",
     "time_shift_min",
     "changed_groups",
+    "total_changes",
     "tolerance",
     "calories",
     "original_calories",
@@ -131,6 +132,7 @@ def _candidate(
         "fat_adjust_g": float(fat_adjust),
         "time_shift_min": int(time_shift),
         "changed_groups": int(changed_groups),
+        "total_changes": int(changed_groups + int(time_shift != 0)),
         "tolerance": float(tolerance),
         "calories": float(calories),
         "original_calories": float(original_calories),
@@ -157,6 +159,7 @@ def _no_change(row: pd.Series, original_calories: float) -> dict[str, Any]:
         "fat_adjust_g": 0.0,
         "time_shift_min": 0,
         "changed_groups": 0,
+        "total_changes": 0,
         "tolerance": 0.0,
         "calories": float(original_calories),
         "original_calories": float(original_calories),
@@ -202,37 +205,50 @@ def generate_candidates(
         if changed_groups > max_changed_groups:
             continue
 
-        candidate = _candidate(
-            row,
-            len(strict) + len(relaxed),
-            reduction,
-            fiber_add,
-            protein_add,
-            fat_adjust,
-            time_shift,
-            original_calories,
-            tolerance,
-        )
+        carbs = float(row["carbs_g"]) * (1.0 - reduction)
+        protein = float(row["protein_g"]) + protein_add
+        fat = float(row["fat_g"]) + fat_adjust
+        fiber = float(row["fiber_g"]) + fiber_add
         values = {
-            "carbs": candidate["carbs_g"],
-            "protein": candidate["protein_g"],
-            "fat": candidate["fat_g"],
-            "fiber": candidate["fiber_g"],
+            "carbs": carbs,
+            "protein": protein,
+            "fat": fat,
+            "fiber": fiber,
         }
         if any(value < 0 for value in values.values()):
             continue
         if values["carbs"] < MIN_CARBS_G:
             continue
-        if candidate["calorie_ratio"] < MIN_CALORIE_RATIO:
+
+        calories = estimate_calories(carbs, protein, fat)
+        calorie_ratio = calories / original_calories
+        if calorie_ratio < MIN_CALORIE_RATIO:
             continue
         if not all(_within_bounds(row, macro, value) for macro, value in values.items()):
             continue
 
-        deviation = abs(candidate["calorie_ratio"] - 1.0)
+        deviation = abs(calorie_ratio - 1.0)
         if deviation <= tolerance:
-            strict.append(candidate)
+            bucket = strict
+            accepted_tolerance = tolerance
         elif deviation <= relaxed_tolerance:
-            relaxed.append(candidate)
+            bucket = relaxed
+            accepted_tolerance = relaxed_tolerance
+        else:
+            continue
+        bucket.append(
+            _candidate(
+                row,
+                len(strict) + len(relaxed),
+                reduction,
+                fiber_add,
+                protein_add,
+                fat_adjust,
+                time_shift,
+                original_calories,
+                accepted_tolerance,
+            )
+        )
 
     selected = strict or relaxed
     if not selected:

@@ -12,6 +12,7 @@ def ranked_frame() -> pd.DataFrame:
                 "candidate_id": "c1",
                 "change_type": "reduce_carbs",
                 "changed_groups": 1,
+                "total_changes": 1,
                 "time_shift_min": 0,
                 "delta_pct": 0.20,
                 "score": 0.19,
@@ -22,6 +23,7 @@ def ranked_frame() -> pd.DataFrame:
                 "candidate_id": "c2",
                 "change_type": "add_fiber",
                 "changed_groups": 1,
+                "total_changes": 1,
                 "time_shift_min": -30,
                 "delta_pct": 0.15,
                 "score": 0.14,
@@ -32,6 +34,7 @@ def ranked_frame() -> pd.DataFrame:
                 "candidate_id": "c3",
                 "change_type": "shift_time",
                 "changed_groups": 1,
+                "total_changes": 1,
                 "time_shift_min": -60,
                 "delta_pct": 0.10,
                 "score": 0.09,
@@ -42,6 +45,7 @@ def ranked_frame() -> pd.DataFrame:
                 "candidate_id": "c4",
                 "change_type": "reduce_carbs",
                 "changed_groups": 1,
+                "total_changes": 1,
                 "time_shift_min": 0,
                 "delta_pct": 0.12,
                 "score": 0.11,
@@ -51,23 +55,24 @@ def ranked_frame() -> pd.DataFrame:
     )
 
 
-def test_build_three_day_plan_limits_two_per_day_and_avoids_repeats():
+def test_build_three_day_plan_fills_days_and_limits_two_per_day():
     plan = build_three_day_plan(ranked_frame())
 
     assert set(plan) == {"1", "2"}
-    assert [len(day["opportunities"]) for day in plan["1"]["days"]] == [2, 1, 0]
+    assert [len(day["opportunities"]) for day in plan["1"]["days"]] == [2, 2, 2]
+    assert [len(day["opportunities"]) for day in plan["2"]["days"]] == [1, 1, 1]
     assert [item["candidate_id"] for item in plan["1"]["days"][0]["opportunities"]] == [
         "c1",
         "c2",
     ]
-    meal_types = [
-        item["meal_type"]
-        for day in plan["1"]["days"]
+    for subject in plan.values():
+        for day in subject["days"]:
+            types = [item["meal_type"] for item in day["opportunities"]]
+            assert 1 <= len(types) <= 2
+            assert len(types) == len(set(types))
+    repeated = [
+        item["candidate_id"]
+        for day in plan["2"]["days"]
         for item in day["opportunities"]
     ]
-    assert len(meal_types) == len(set(meal_types))
-    assert all(
-        len(day["opportunities"]) <= 2
-        for subject in plan.values()
-        for day in subject["days"]
-    )
+    assert len(set(repeated)) == 1

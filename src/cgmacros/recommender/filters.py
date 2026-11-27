@@ -3,6 +3,7 @@ from __future__ import annotations
 import pandas as pd
 
 MIN_SUPPORT = 3
+MIN_FALLBACK_SUPPORT = 1
 MIN_CARBS_G = 20.0
 MIN_CALORIE_RATIO = 0.70
 MACRO_COLUMNS = ["carbs_g", "protein_g", "fat_g", "fiber_g"]
@@ -13,7 +14,13 @@ def supported_typical(typical: pd.DataFrame, min_support: int = MIN_SUPPORT) -> 
     missing = required.difference(typical.columns)
     if missing:
         raise ValueError(f"colunas ausentes em typical: {sorted(missing)}")
-    return typical.loc[typical["n"].ge(min_support)].copy()
+    if "source" not in typical.columns:
+        return typical.loc[typical["n"].ge(min_support)].copy()
+    subject_rows = typical["source"].eq("subject") & typical["n"].ge(min_support)
+    fallback_rows = ~typical["source"].eq("subject") & typical["n"].ge(
+        MIN_FALLBACK_SUPPORT
+    )
+    return typical.loc[subject_rows | fallback_rows].copy()
 
 
 def filter_extreme_candidates(

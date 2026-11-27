@@ -3,6 +3,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
 from ..data.meals import MEAL_TYPE_CATEGORIES
@@ -12,19 +13,30 @@ from .filters import MIN_SUPPORT
 from .safety import assess_candidate_safety, history_tbr_pct
 
 MIN_DELTA_PCT = 0.05
-MAX_CHANGED_GROUPS = 1
+MAX_TOTAL_CHANGES = 1
 DAYS = 3
 PER_DAY = 2
 CALORIE_PENALTY_WEIGHT = 0.50
 CHANGE_PENALTY_WEIGHT = 0.02
 CONFIDENCE_PENALTY_WEIGHT = 0.02
+CLOSE_SCORE_MARGIN = 0.02
+FALLBACK_CONFIDENCE_FACTOR = 0.75
+PRE_CGM_COLUMNS = [
+    "pre_cgm_mean_15",
+    "pre_cgm_min_15",
+    "pre_cgm_max_15",
+    "pre_cgm_slope_30",
+]
 RANK_COLUMNS = [
     "subject",
     "meal_type",
+    "source",
     "candidate_id",
     "change_type",
     "changed_groups",
+    "total_changes",
     "time_shift_min",
+    "candidate_timestamp",
     "calorie_ratio",
     "confidence",
     "baseline_prediction",
@@ -77,6 +89,49 @@ def reference_indices(dataset: MealDataset) -> tuple[dict[tuple[str, str], int],
     return by_type, by_subject
 
 
+def pre_cgm_at(cgm: pd.DataFrame | None, subject: str, timestamp: Any) -> dict[str, float]:
+    empty = {column: float("nan") for column in PRE_CGM_COLUMNS}
+    if cgm is None or cgm.empty:
+        return empty
+    work = cgm.loc[cgm["subject"].astype(str).eq(str(subject))].copy()
+    if work.empty:
+        return empty
+    work["timestamp"] = pd.to_datetime(work["timestamp"])
+    grid = work.set_index("timestamp").sort_index()
+    start = pd.Timestamp(timestamp).floor("5min")
+
+    offsets_15 = (15, 10, 5)
+    offsets_30 = (30, 25, 20, 15, 10, 5)
+    times_15 = [start - pd.Timedelta(minutes=minute) for minute in offsets_15]
+    times_30 = [start - pd.Timedelta(minutes=minute) for minute in offsets_30]
+    raw_15 = grid["dexcom"].reindex(times_15).to_numpy(dtype=float)
+    mask_15 = grid["cgm_mask"].reindex(times_15).to_numpy() == 1
+    values_15 = np.where(mask_15, raw_15, np.nan)
+    observed_15 = np.isfinite(values_15)
+
+    raw_30 = grid["dexcom"].reindex(times_30).to_numpy(dtype=float)
+    mask_30 = grid["cgm_mask"].reindex(times_30).to_numpy() == 1
+    values_30 = np.where(mask_30, raw_30, np.nan)
+    observed_30 = np.isfinite(values_30)
+    slope = float("nan")
+    if observed_30.sum() >= 2:
+        minutes = -np.asarray(offsets_30, dtype=float)
+        slope = float(np.polyfit(minutes[observed_30], values_30[observed_30], 1)[0])
+
+    return {
+        "pre_cgm_mean_15": float(values_15[observed_15].mean())
+        if observed_15.any()
+        else float("nan"),
+        "pre_cgm_min_15": float(values_15[observed_15].min())
+        if observed_15.any()
+        else float("nan"),
+        "pre_cgm_max_15": float(values_15[observed_15].max())
+        if observed_15.any()
+        else float("nan"),
+        "pre_cgm_slope_30": slope,
+    }
+
+
 def candidate_features(
     dataset: MealDataset,
     reference_index: int,
@@ -88,6 +143,8 @@ def candidate_features(
     calories: float,
     time_shift_min: int,
     feature_order: list[str],
+    cgm: pd.DataFrame | None = None,
+    subject: str | None = None,
 ) -> pd.DataFrame:
     frame = dataset.X.iloc[[reference_index]].copy()
     timestamp = pd.Timestamp(dataset.frame.iloc[reference_index]["timestamp"])
@@ -115,6 +172,17 @@ def candidate_features(
     frame["fat_cal_ratio"] = 9.0 * fat / calorie_safe
     for category in MEAL_TYPE_CATEGORIES:
         frame[f"meal_type_{category}"] = int(category == meal_type)
+
+    if cgm is not None and subject is not None:
+        for column, value in pre_cgm_at(cgm, subject, timestamp).items():
+            frame[column] = value
+    if time_shift_min and "time_since_last_meal_min" in frame.columns:
+        current_gap = frame.iloc[0]["time_since_last_meal_min"]
+        if pd.notna(current_gap):
+            frame["time_since_last_meal_min"] = max(
+                float(current_gap) + int(time_shift_min),
+                0.0,
+            )
     return frame.loc[:, feature_order]
 
 
@@ -133,11 +201,11 @@ def rank_candidates(
     cgm: pd.DataFrame | None = None,
     static: pd.DataFrame | None = None,
     min_delta_pct: float = MIN_DELTA_PCT,
-    max_changed_groups: int = MAX_CHANGED_GROUPS,
+    max_total_changes: int = MAX_TOTAL_CHANGES,
 ) -> pd.DataFrame:
     active = candidates.loc[
         candidates["kind"].eq("candidate")
-        & candidates["changed_groups"].le(max_changed_groups)
+        & candidates["total_changes"].le(max_total_changes)
     ].copy()
     if active.empty:
         return pd.DataFrame(columns=RANK_COLUMNS)
@@ -176,19 +244,30 @@ def rank_candidates(
                     base["calories"],
                     0,
                     bundle.features,
+                    cgm=cgm,
+                    subject=str(subject),
                 ),
             )[0]
         )
         if base_prediction <= 0:
             continue
 
-        confidence = min(float(base["n"]) / MIN_SUPPORT, 1.0)
+        source = str(base.get("source", "subject"))
+        confidence_factor = (
+            FALLBACK_CONFIDENCE_FACTOR if source != "subject" else 1.0
+        )
+        confidence = (
+            min(float(base["n"]) / MIN_SUPPORT, 1.0) * confidence_factor
+        )
         reference_timestamp = pd.Timestamp(dataset.frame.iloc[reference_index]["timestamp"])
-        pre_cgm = dataset.X.iloc[reference_index]["pre_cgm_mean_15"]
+        default_pre_cgm = dataset.X.iloc[reference_index]["pre_cgm_mean_15"]
         tbr_pct = history_tbr_pct(cgm, subject, reference_timestamp)
         diabetes_status = status_by_subject.get(str(subject), "unknown")
 
         for _, candidate in group.iterrows():
+            candidate_timestamp = reference_timestamp + pd.Timedelta(
+                minutes=int(candidate["time_shift_min"])
+            )
             prediction = float(
                 predict_with_bundle(
                     bundle,
@@ -203,6 +282,8 @@ def rank_candidates(
                         candidate["calories"],
                         candidate["time_shift_min"],
                         bundle.features,
+                        cgm=cgm,
+                        subject=str(subject),
                     ),
                 )[0]
             )
@@ -211,12 +292,18 @@ def rank_candidates(
             penalty = (
                 CALORIE_PENALTY_WEIGHT
                 * abs(float(candidate["calorie_ratio"]) - 1.0)
-                + CHANGE_PENALTY_WEIGHT * int(candidate["changed_groups"])
+                + CHANGE_PENALTY_WEIGHT * int(candidate["total_changes"])
                 + CONFIDENCE_PENALTY_WEIGHT * (1.0 - confidence)
             )
+            pre_cgm = (
+                pre_cgm_at(cgm, subject, candidate_timestamp)["pre_cgm_mean_15"]
+                if cgm is not None
+                else default_pre_cgm
+            )
+            candidate_tbr = history_tbr_pct(cgm, subject, candidate_timestamp)
             safety = assess_candidate_safety(
                 pre_cgm_mean_15=pre_cgm,
-                tbr_pct=tbr_pct,
+                tbr_pct=candidate_tbr,
                 diabetes_status=diabetes_status,
                 current_carbs_g=base["carbs_g"],
                 candidate_carbs_g=candidate["carbs_g"],
@@ -226,10 +313,13 @@ def rank_candidates(
                 {
                     "subject": str(subject),
                     "meal_type": str(meal_type),
+                    "source": source,
                     "candidate_id": str(candidate["candidate_id"]),
                     "change_type": str(candidate["change_type"]),
                     "changed_groups": int(candidate["changed_groups"]),
+                    "total_changes": int(candidate["total_changes"]),
                     "time_shift_min": int(candidate["time_shift_min"]),
+                    "candidate_timestamp": candidate_timestamp,
                     "calorie_ratio": float(candidate["calorie_ratio"]),
                     "confidence": float(confidence),
                     "baseline_prediction": base_prediction,
@@ -290,23 +380,49 @@ def build_three_day_plan(
         return plans
 
     for subject, group in ranked.groupby("subject", sort=True):
-        group = group.drop_duplicates("meal_type", keep="first")
-        used: set[str] = set()
+        pool = group.copy()
+        used_ids: set[str] = set()
+        used_types: set[str] = set()
         day_records: list[dict[str, Any]] = []
         for day_number in range(1, days + 1):
-            options = group.loc[~group["meal_type"].isin(used)].sort_values(
-                ["score", "delta_pct"],
-                ascending=[False, False],
+            options = pool.loc[~pool["candidate_id"].isin(used_ids)].copy()
+            if len(options) < per_day:
+                fillers = pool.loc[pool["candidate_id"].isin(used_ids)].sort_values(
+                    ["score", "delta_pct"],
+                    ascending=[False, False],
+                )
+                options = pd.concat([options, fillers])
+            options["adjusted_score"] = options["score"] - np.where(
+                options["meal_type"].isin(used_types),
+                CLOSE_SCORE_MARGIN,
+                0.0,
             )
-            chosen = options.head(per_day)
+            options = options.sort_values(
+                ["adjusted_score", "score", "delta_pct"],
+                ascending=[False, False, False],
+            )
+            chosen: list[pd.Series] = []
+            chosen_types: set[str] = set()
+            for _, row in options.iterrows():
+                meal_type = str(row["meal_type"])
+                if meal_type in chosen_types:
+                    continue
+                chosen.append(row)
+                chosen_types.add(meal_type)
+                if len(chosen) >= per_day:
+                    break
+            if not chosen:
+                break
+
             opportunities: list[dict[str, Any]] = []
-            for _, row in chosen.iterrows():
+            for row in chosen:
                 opportunities.append(
                     {
                         "meal_type": str(row["meal_type"]),
                         "candidate_id": str(row["candidate_id"]),
                         "change_type": str(row["change_type"]),
                         "changed_groups": int(row["changed_groups"]),
+                        "total_changes": int(row["total_changes"]),
                         "time_window": str(row["time_window"]),
                         "time_shift_min": int(row["time_shift_min"]),
                         "delta_pct": float(row["delta_pct"]),
@@ -329,12 +445,17 @@ def build_three_day_plan(
                         "candidate_prediction": float(row["candidate_prediction"]),
                         "confidence": float(row["confidence"]),
                         "safety": {
-                            "flags": [str(item) for item in _as_list(row["safety_flags"])],
-                            "notes": [str(item) for item in _as_list(row["safety_notes"])],
+                            "flags": [
+                                str(item) for item in _as_list(row["safety_flags"])
+                            ],
+                            "notes": [
+                                str(item) for item in _as_list(row["safety_notes"])
+                            ],
                         },
                     }
                 )
-                used.add(str(row["meal_type"]))
+                used_ids.add(str(row["candidate_id"]))
+                used_types.add(str(row["meal_type"]))
             day_records.append({"day": day_number, "opportunities": opportunities})
         plans[str(subject)] = {"days": day_records}
     return plans

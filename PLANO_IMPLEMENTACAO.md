@@ -300,6 +300,7 @@ No servidor, o treino oficial grava em `artifacts/<sha>/` e `artifacts/current` 
 | `fiber` | float | Fibra informada |
 | `amount_consumed` | float | Percentual consumido |
 | `amount_consumed_missing_flag` | int | `amount_consumed` ausente; assumido 100% |
+| `amount_consumed_invalid_flag` | int | `amount_consumed` fora de 0–100; assumido 100% |
 | `adj_calories` | float | Calorias ajustadas por `amount_consumed` |
 | `adj_carbs` | float | Carboidratos ajustados |
 | `adj_protein` | float | Proteína ajustada |

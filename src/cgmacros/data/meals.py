@@ -17,6 +17,7 @@ BASE_MEAL_COLUMNS = [
     "fiber",
     "amount_consumed",
     "amount_consumed_missing_flag",
+    "amount_consumed_invalid_flag",
     "adj_calories",
     "adj_carbs",
     "adj_protein",
@@ -77,8 +78,11 @@ def normalize_meal_type(value: str) -> str:
 def adjust_macros(meals: pd.DataFrame) -> pd.DataFrame:
     result = meals.copy()
     amount = pd.to_numeric(result["amount_consumed"], errors="coerce")
-    result["amount_consumed_missing_flag"] = amount.isna().astype("int8")
-    factor = amount.fillna(100.0) / 100.0
+    missing = amount.isna()
+    invalid = amount.notna() & ((amount < 0.0) | (amount > 100.0))
+    result["amount_consumed_missing_flag"] = missing.astype("int8")
+    result["amount_consumed_invalid_flag"] = invalid.astype("int8")
+    factor = amount.where(~(missing | invalid), 100.0) / 100.0
 
     for raw, adjusted in ADJUSTED_COLUMNS.items():
         result[adjusted] = result[raw] * factor

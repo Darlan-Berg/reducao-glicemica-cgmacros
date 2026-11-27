@@ -74,6 +74,7 @@ def build_qc_report(
         },
         "flags": {
             "amount_consumed_missing": int(meals["amount_consumed_missing_flag"].sum()),
+            "amount_consumed_invalid": int(meals["amount_consumed_invalid_flag"].sum()),
             "fiber_missing": int(meals["fiber_missing_flag"].sum()),
             "macro_outliers": int(meals["macro_outlier_flag"].sum()),
             "calories_nonpositive": int((meals["calories"] <= 0).sum()),

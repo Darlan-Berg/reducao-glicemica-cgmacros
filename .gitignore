@@ -18,7 +18,13 @@ __pycache__/
 /data/
 
 # Artefatos, modelos e execucoes
-/artifacts/
+/artifacts/*
+!/artifacts/metrics/
+!/artifacts/examples/
+/artifacts/metrics/*
+!/artifacts/metrics/*.json
+/artifacts/examples/*
+!/artifacts/examples/*.json
 /runs/
 /logs/
 train.lock

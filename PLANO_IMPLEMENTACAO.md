@@ -638,6 +638,10 @@ Para cada refeição típica:
 | D9 | Gerar relatório de QC | P3 | Contagens e flags salvos |
 | D10 | Salvar Parquets processados | P1 | `prepare` idempotente |
 
+**Progresso**
+
+- [x] **D1** — `data/load.py` normaliza BOM, headers, coluna de índice, timestamps e tipos; 45 participantes e 1.706 linhas de refeição lidos sem erro (2026-11-27).
+
 ### 8.3 Modelo de refeição — 11 h
 
 | ID | Tarefa | Owner | Aceite |

@@ -242,6 +242,7 @@ artifacts/
     meals.parquet
     activity_5min.parquet
     splits.json
+    qc.json
   models/
     meal.joblib
     meal_features.json
@@ -649,6 +650,7 @@ Para cada refeição típica:
 - [x] **D6** — `data/meals.py` calcula baseline, iAUC positivo 0–2 h, pico, glicemia 2 h, tempo até o pico e flags de sobreposição/cobertura; 1.645 alvos válidos, 14,7% de sobreposição e 96,8% de cobertura mínima (2026-11-27).
 - [x] **D7** — `data/activity.py` gera grade de 5 min e sete features pré-refeição para 1.706 refeições; METs divididos por 10, sem uso de atividade pós-refeição, com cobertura de 76,9% de METs e 94,4% de HR (2026-11-27).
 - [x] **D8** — `data/splits.py` cria 5 folds com `GroupKFold` por participante, seed 42 e 9 participantes por teste; validado sem interseção treino/teste e cobertura única de todos os sujeitos (2026-11-27).
+- [x] **D9** — `pipelines/prepare.py` gera `data_version`, contagens e flags de QC em `qc.json`; 45 participantes, 1.706 refeições, 1.645 alvos e coberturas pré-refeição validados e serializados (2026-11-27).
 
 ### 8.3 Modelo de refeição — 11 h
 

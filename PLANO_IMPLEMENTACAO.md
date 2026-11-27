@@ -692,6 +692,10 @@ Para cada refeição típica:
 | R6 | Gerar exemplo de saída JSON | P3 | `examples/subject_12.json` |
 | R7 | Avaliação offline do recomendador | P2 | Comparação com heurísticas |
 
+**Progresso**
+
+- [x] **R1** — `recommender/typical.py` calcula refeições típicas pela mediana dos macros ajustados nos últimos 6 dias (mínimo 3 refeições), com fallback para mediana da população por status; 176 combinações para 44 participantes (140 por participante e 36 por status) (2026-11-27).
+
 ### 8.5 CLI, README e testes — 7 h
 
 | ID | Tarefa | Owner | Aceite |

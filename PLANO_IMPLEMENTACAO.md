@@ -249,6 +249,7 @@ artifacts/
   metrics/
     meal.json
     meal_predictions.csv
+    ablation.json
   examples/
     subject_12.json
 ```
@@ -672,6 +673,7 @@ Para cada refeição típica:
 - [x] **M1** — `features/meal.py` monta 37 features para 1.211 refeições elegíveis (alvo válido sem sobreposição) de 44 participantes, sem `subject`, timestamp, alvos, CGM pós-refeição ou atividade pós-refeição na matriz (2026-11-27).
 - [x] **M2** — `models/baselines.py` avalia média por participante, linear de carboidratos e Ridge com CGM pré-refeição + carboidratos nos folds D8; MAE por participante em 44 participantes, com melhor baseline de 2487,8 mg/dL·min (2026-11-27).
 - [x] **M3** — `models/meal.py` treina XGBoost com os folds D8, escolhe a transformação por MAE (`identity` nesta execução) e salva modelo, features, métricas e previsões; MAE 2028,2 mg/dL·min em 1.211 refeições de 44 participantes (2026-11-27).
+- [x] **M4** — ablação com/sem atividade prévia registrada em `ablation.json`; MAE 2028,2 com atividade e 2010,4 sem atividade, com variante sem atividade selecionada e modelo/features atualizados (2026-11-27).
 
 ### 8.4 Recomendador — 10 h
 

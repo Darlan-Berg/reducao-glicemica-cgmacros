@@ -9,6 +9,7 @@ from ..data.meals import MEAL_TYPE_CATEGORIES
 from ..features.meal import MealDataset
 from ..models.artifacts import MealModelBundle, predict_with_bundle
 from .filters import MIN_SUPPORT
+from .safety import assess_candidate_safety, history_tbr_pct
 
 MIN_DELTA_PCT = 0.05
 MAX_CHANGED_GROUPS = 1
@@ -32,6 +33,22 @@ RANK_COLUMNS = [
     "delta_pct",
     "penalty",
     "score",
+    "safe",
+    "safety_flags",
+    "safety_notes",
+    "pre_cgm_mean_15",
+    "tbr_pct",
+    "time_window",
+    "current_calories",
+    "current_carbs_g",
+    "current_protein_g",
+    "current_fat_g",
+    "current_fiber_g",
+    "recommended_calories",
+    "recommended_carbs_g",
+    "recommended_protein_g",
+    "recommended_fat_g",
+    "recommended_fiber_g",
 ]
 
 
@@ -101,11 +118,20 @@ def candidate_features(
     return frame.loc[:, feature_order]
 
 
+def build_time_window(reference_timestamp: Any, time_shift_min: int) -> str:
+    center = pd.Timestamp(reference_timestamp) + pd.Timedelta(minutes=int(time_shift_min))
+    start = center - pd.Timedelta(minutes=30)
+    end = center + pd.Timedelta(minutes=30)
+    return f"{start:%H:%M}-{end:%H:%M}"
+
+
 def rank_candidates(
     dataset: MealDataset,
     typical: pd.DataFrame,
     candidates: pd.DataFrame,
     bundle: MealModelBundle,
+    cgm: pd.DataFrame | None = None,
+    static: pd.DataFrame | None = None,
     min_delta_pct: float = MIN_DELTA_PCT,
     max_changed_groups: int = MAX_CHANGED_GROUPS,
 ) -> pd.DataFrame:
@@ -118,6 +144,14 @@ def rank_candidates(
 
     by_type, by_subject = reference_indices(dataset)
     typical_index = typical.set_index(["subject", "meal_type"])
+    status_by_subject = (
+        static.assign(subject=static["subject"].astype(str))
+        .set_index("subject")["diabetes_status"]
+        .astype(str)
+        .to_dict()
+        if static is not None
+        else {}
+    )
     rows: list[dict[str, Any]] = []
 
     for (subject, meal_type), group in active.groupby(
@@ -149,6 +183,11 @@ def rank_candidates(
             continue
 
         confidence = min(float(base["n"]) / MIN_SUPPORT, 1.0)
+        reference_timestamp = pd.Timestamp(dataset.frame.iloc[reference_index]["timestamp"])
+        pre_cgm = dataset.X.iloc[reference_index]["pre_cgm_mean_15"]
+        tbr_pct = history_tbr_pct(cgm, subject, reference_timestamp)
+        diabetes_status = status_by_subject.get(str(subject), "unknown")
+
         for _, candidate in group.iterrows():
             prediction = float(
                 predict_with_bundle(
@@ -175,6 +214,14 @@ def rank_candidates(
                 + CHANGE_PENALTY_WEIGHT * int(candidate["changed_groups"])
                 + CONFIDENCE_PENALTY_WEIGHT * (1.0 - confidence)
             )
+            safety = assess_candidate_safety(
+                pre_cgm_mean_15=pre_cgm,
+                tbr_pct=tbr_pct,
+                diabetes_status=diabetes_status,
+                current_carbs_g=base["carbs_g"],
+                candidate_carbs_g=candidate["carbs_g"],
+                calorie_ratio=candidate["calorie_ratio"],
+            )
             rows.append(
                 {
                     "subject": str(subject),
@@ -191,6 +238,25 @@ def rank_candidates(
                     "delta_pct": float(delta_pct),
                     "penalty": float(penalty),
                     "score": float(delta_pct - penalty),
+                    "safe": bool(safety["safe"]),
+                    "safety_flags": list(safety["flags"]),
+                    "safety_notes": list(safety["notes"]),
+                    "pre_cgm_mean_15": safety["pre_cgm_mean_15"],
+                    "tbr_pct": float(safety["tbr_pct"]),
+                    "time_window": build_time_window(
+                        reference_timestamp,
+                        candidate["time_shift_min"],
+                    ),
+                    "current_calories": float(base["calories"]),
+                    "current_carbs_g": float(base["carbs_g"]),
+                    "current_protein_g": float(base["protein_g"]),
+                    "current_fat_g": float(base["fat_g"]),
+                    "current_fiber_g": float(base["fiber_g"]),
+                    "recommended_calories": float(candidate["calories"]),
+                    "recommended_carbs_g": float(candidate["carbs_g"]),
+                    "recommended_protein_g": float(candidate["protein_g"]),
+                    "recommended_fat_g": float(candidate["fat_g"]),
+                    "recommended_fiber_g": float(candidate["fiber_g"]),
                 }
             )
 
@@ -198,12 +264,20 @@ def rank_candidates(
     if ranked.empty:
         return ranked
     eligible = ranked.loc[
-        ranked["delta_pct"].ge(min_delta_pct) & ranked["score"].gt(0)
+        ranked["delta_pct"].ge(min_delta_pct)
+        & ranked["score"].gt(0)
+        & ranked["safe"]
     ].copy()
     return eligible.sort_values(
         ["subject", "score", "delta_pct"],
         ascending=[True, False, False],
     ).reset_index(drop=True)
+
+
+def _as_list(value: Any) -> list[Any]:
+    if isinstance(value, (list, tuple)):
+        return list(value)
+    return []
 
 
 def build_three_day_plan(
@@ -233,9 +307,31 @@ def build_three_day_plan(
                         "candidate_id": str(row["candidate_id"]),
                         "change_type": str(row["change_type"]),
                         "changed_groups": int(row["changed_groups"]),
+                        "time_window": str(row["time_window"]),
                         "time_shift_min": int(row["time_shift_min"]),
                         "delta_pct": float(row["delta_pct"]),
                         "score": float(row["score"]),
+                        "current": {
+                            "calories": float(row["current_calories"]),
+                            "carbs_g": float(row["current_carbs_g"]),
+                            "protein_g": float(row["current_protein_g"]),
+                            "fat_g": float(row["current_fat_g"]),
+                            "fiber_g": float(row["current_fiber_g"]),
+                        },
+                        "recommended": {
+                            "calories": float(row["recommended_calories"]),
+                            "carbs_g": float(row["recommended_carbs_g"]),
+                            "protein_g": float(row["recommended_protein_g"]),
+                            "fat_g": float(row["recommended_fat_g"]),
+                            "fiber_g": float(row["recommended_fiber_g"]),
+                        },
+                        "baseline_prediction": float(row["baseline_prediction"]),
+                        "candidate_prediction": float(row["candidate_prediction"]),
+                        "confidence": float(row["confidence"]),
+                        "safety": {
+                            "flags": [str(item) for item in _as_list(row["safety_flags"])],
+                            "notes": [str(item) for item in _as_list(row["safety_notes"])],
+                        },
                     }
                 )
                 used.add(str(row["meal_type"]))

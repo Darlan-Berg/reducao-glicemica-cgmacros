@@ -4,13 +4,12 @@ import json
 from pathlib import Path
 from typing import Any
 
-import joblib
 import pandas as pd
 
-from ..config import CONFIG
 from ..data.activity import ACTIVITY_FEATURE_COLUMNS
 from ..data.splits import load_splits
 from ..features.meal import FEATURE_COLUMNS, MealDataset, load_meal_dataset
+from ..models.artifacts import save_model_bundle
 from ..models.baselines import evaluate_baselines
 from ..models.meal import VariantResult, evaluate_variant
 
@@ -42,22 +41,14 @@ def persist_variant(
     ablation: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     root = Path(artifacts_dir)
-    models_dir = root / "models"
     metrics_dir = root / "metrics"
-    models_dir.mkdir(parents=True, exist_ok=True)
     metrics_dir.mkdir(parents=True, exist_ok=True)
 
-    joblib.dump(result.model, models_dir / "meal.joblib")
-    model_info = {
-        "model": "XGBRegressor",
-        "features": result.features,
-        "target_transform": result.target_transform,
-        "seed": CONFIG.seed,
-        "n_jobs": CONFIG.n_jobs,
-    }
-    (models_dir / "meal_features.json").write_text(
-        json.dumps(model_info, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
+    model_info = save_model_bundle(
+        result.model,
+        root,
+        result.features,
+        result.target_transform,
     )
 
     predictions = pd.DataFrame(

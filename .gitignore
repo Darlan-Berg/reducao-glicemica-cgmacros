@@ -21,10 +21,13 @@ __pycache__/
 /artifacts/*
 !/artifacts/metrics/
 !/artifacts/examples/
+!/artifacts/models/
 /artifacts/metrics/*
 !/artifacts/metrics/*.json
 /artifacts/examples/*
 !/artifacts/examples/*.json
+/artifacts/models/*
+!/artifacts/models/meal_features.json
 /runs/
 /logs/
 train.lock

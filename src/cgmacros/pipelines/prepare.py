@@ -19,14 +19,15 @@ from ..data.static import load_static
 
 def data_version(data_root: str | Path) -> str:
     root = Path(data_root)
-    entries = sorted(
-        (
-            path.relative_to(root).as_posix(),
-            path.stat().st_size,
-        )
-        for path in root.rglob("*.csv")
-    )
-    payload = "\n".join(f"{name}:{size}" for name, size in entries).encode("utf-8")
+    entries = []
+    for path in sorted(root.rglob("*.csv")):
+        digest = hashlib.sha256()
+        with path.open("rb") as handle:
+            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                digest.update(chunk)
+        name = path.relative_to(root).as_posix()
+        entries.append(f"{name}:{digest.hexdigest()}")
+    payload = "\n".join(entries).encode("utf-8")
     return hashlib.sha256(payload).hexdigest()
 
 
@@ -85,7 +86,7 @@ def build_qc_report(
         },
         "coverage": {
             "dexcom_observed": float(cgm["cgm_mask"].mean()),
-            "cgm_interpolated_bins": int((cgm["cgm_mask"] == 0).sum()),
+            "cgm_unobserved_bins": int((cgm["cgm_mask"] == 0).sum()),
             "target_valid": float(targets_valid.mean()),
             "met_observed_pre_2h": pre_window_coverage(meals, activity, "mets"),
             "hr_observed_pre_2h": pre_window_coverage(meals, activity, "hr"),

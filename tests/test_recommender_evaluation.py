@@ -1,5 +1,5 @@
 from cgmacros.models.json_utils import from_json_text
-from cgmacros.recommender.evaluation import summarize_records, write_evaluation
+from cgmacros.recommender.evaluation import _eligible, summarize_records, write_evaluation
 
 
 def records() -> list[dict]:
@@ -11,6 +11,7 @@ def records() -> list[dict]:
             "delta_pct": 0.10,
             "calorie_ratio": 1.0,
             "changed_groups": 1,
+            "total_changes": 1,
             "safe": True,
         },
         {
@@ -20,6 +21,7 @@ def records() -> list[dict]:
             "delta_pct": 0.05,
             "calorie_ratio": 0.95,
             "changed_groups": 2,
+            "total_changes": 3,
             "safe": False,
         },
     ]
@@ -35,7 +37,23 @@ def test_summarize_records_computes_comparable_metrics():
     assert result["mean_relative_reduction"] == 0.075
     assert result["mean_calorie_deviation_pct"] == 2.5
     assert result["mean_changed_groups"] == 1.5
+    assert result["mean_total_changes"] == 2.0
     assert result["observed_iauc_mae"] == 60.0
+
+
+def test_summarize_records_records_evaluated_groups():
+    result = summarize_records(records(), evaluated_groups=4)
+
+    assert result["evaluated_groups"] == 4
+    assert result["eligible_rate"] == 0.5
+
+
+def test_eligible_requires_safe_and_minimum_reduction():
+    safe, unsafe = records()
+
+    assert _eligible(safe, 0.05)
+    assert not _eligible(unsafe, 0.05)
+    assert not _eligible(unsafe, -1.0)
 
 
 def test_summarize_records_handles_empty_input():

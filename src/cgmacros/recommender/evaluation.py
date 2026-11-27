@@ -9,7 +9,7 @@ import pandas as pd
 
 from ..models.artifacts import predict_with_bundle
 from ..models.json_utils import from_json_text, to_json_text
-from .ranking import candidate_features, reference_indices
+from .ranking import candidate_features, pre_cgm_at, reference_indices
 from .safety import assess_candidate_safety, history_tbr_pct
 
 HEURISTICS = {
@@ -37,19 +37,28 @@ def _round(value: float | None, digits: int = 4) -> float | None:
     return round(value, digits) if value is not None else None
 
 
-def summarize_records(records: list[dict[str, Any]]) -> dict[str, Any]:
+def summarize_records(
+    records: list[dict[str, Any]],
+    evaluated_groups: int | None = None,
+) -> dict[str, Any]:
+    result: dict[str, Any] = {
+        "groups": len(records),
+        "safe_rate": 0.0,
+        "observed_iauc_mae": None,
+        "mean_predicted_reduction": None,
+        "median_predicted_reduction": None,
+        "mean_relative_reduction": None,
+        "mean_calorie_deviation_pct": None,
+        "mean_changed_groups": None,
+        "mean_total_changes": None,
+    }
+    if evaluated_groups is not None:
+        result["evaluated_groups"] = evaluated_groups
+        result["eligible_rate"] = (
+            round(len(records) / evaluated_groups, 4) if evaluated_groups else 0.0
+        )
     if not records:
-        return {
-            "groups": 0,
-            "safe_rate": 0.0,
-            "observed_iauc_mae": None,
-            "baseline_prediction_mae": None,
-            "mean_predicted_reduction": None,
-            "median_predicted_reduction": None,
-            "mean_relative_reduction": None,
-            "mean_calorie_deviation_pct": None,
-            "mean_changed_groups": None,
-        }
+        return result
 
     deltas = [float(record["delta"]) for record in records]
     relative = [float(record["delta_pct"]) for record in records]
@@ -57,25 +66,28 @@ def summarize_records(records: list[dict[str, Any]]) -> dict[str, Any]:
         abs(float(record["calorie_ratio"]) - 1.0) * 100.0 for record in records
     ]
     changed = [float(record["changed_groups"]) for record in records]
+    total = [float(record["total_changes"]) for record in records]
     observed_mae = [
         abs(float(record["observed_iauc"]) - float(record["baseline_prediction"]))
         for record in records
         if record.get("observed_iauc") is not None
     ]
-    return {
-        "groups": len(records),
-        "safe_rate": round(
-            sum(bool(record["safe"]) for record in records) / len(records),
-            4,
-        ),
-        "observed_iauc_mae": _round(_mean(observed_mae), 1),
-        "baseline_prediction_mae": _round(_mean(observed_mae), 1),
-        "mean_predicted_reduction": _round(_mean(deltas), 1),
-        "median_predicted_reduction": _round(statistics.median(deltas), 1),
-        "mean_relative_reduction": _round(_mean(relative)),
-        "mean_calorie_deviation_pct": _round(_mean(calorie_error), 1),
-        "mean_changed_groups": _round(_mean(changed), 2),
-    }
+    result.update(
+        {
+            "safe_rate": round(
+                sum(bool(record["safe"]) for record in records) / len(records),
+                4,
+            ),
+            "observed_iauc_mae": _round(_mean(observed_mae), 1),
+            "mean_predicted_reduction": _round(_mean(deltas), 1),
+            "median_predicted_reduction": _round(statistics.median(deltas), 1),
+            "mean_relative_reduction": _round(_mean(relative)),
+            "mean_calorie_deviation_pct": _round(_mean(calorie_error), 1),
+            "mean_changed_groups": _round(_mean(changed), 2),
+            "mean_total_changes": _round(_mean(total), 2),
+        }
+    )
+    return result
 
 
 def _record(
@@ -98,8 +110,13 @@ def _record(
         "delta_pct": delta / baseline_prediction if baseline_prediction > 0 else 0.0,
         "calorie_ratio": float(candidate["calorie_ratio"]),
         "changed_groups": int(candidate["changed_groups"]),
+        "total_changes": int(candidate["total_changes"]),
         "safe": bool(safe),
     }
+
+
+def _eligible(record: dict[str, Any], min_delta_pct: float) -> bool:
+    return bool(record["safe"]) and float(record["delta_pct"]) >= min_delta_pct
 
 
 def evaluate_recommender(
@@ -111,6 +128,7 @@ def evaluate_recommender(
     cgm: pd.DataFrame | None,
     static: pd.DataFrame | None,
     metrics: dict[str, Any],
+    min_delta_pct: float = 0.05,
 ) -> dict[str, Any]:
     by_type, by_subject = reference_indices(dataset)
     typical_index = typical.set_index(["subject", "meal_type"])
@@ -151,6 +169,7 @@ def evaluate_recommender(
                 "delta_pct": float(row["delta_pct"]),
                 "calorie_ratio": float(row["calorie_ratio"]),
                 "changed_groups": int(row["changed_groups"]),
+                "total_changes": int(row["total_changes"]),
                 "safe": bool(row["safe"]),
             }
         )
@@ -179,6 +198,8 @@ def evaluate_recommender(
                     base["calories"],
                     0,
                     bundle.features,
+                    cgm=cgm,
+                    subject=str(subject),
                 ),
             )[0]
         )
@@ -186,8 +207,7 @@ def evaluate_recommender(
             continue
         observed = _finite_float(dataset.frame.iloc[reference]["iauc_0_2h"])
         reference_timestamp = pd.Timestamp(dataset.frame.iloc[reference]["timestamp"])
-        pre_cgm = dataset.X.iloc[reference]["pre_cgm_mean_15"]
-        tbr_pct = history_tbr_pct(cgm, subject, reference_timestamp)
+        default_pre_cgm = dataset.X.iloc[reference]["pre_cgm_mean_15"]
         diabetes_status = status_by_subject.get(str(subject), "unknown")
 
         for name, change_type in HEURISTICS.items():
@@ -195,6 +215,9 @@ def evaluate_recommender(
             if matches.empty:
                 continue
             candidate = matches.iloc[0]
+            candidate_timestamp = reference_timestamp + pd.Timedelta(
+                minutes=int(candidate["time_shift_min"])
+            )
             prediction = float(
                 predict_with_bundle(
                     bundle,
@@ -209,12 +232,19 @@ def evaluate_recommender(
                         candidate["calories"],
                         candidate["time_shift_min"],
                         bundle.features,
+                        cgm=cgm,
+                        subject=str(subject),
                     ),
                 )[0]
             )
+            pre_cgm = (
+                pre_cgm_at(cgm, subject, candidate_timestamp)["pre_cgm_mean_15"]
+                if cgm is not None
+                else default_pre_cgm
+            )
             safety = assess_candidate_safety(
                 pre_cgm_mean_15=pre_cgm,
-                tbr_pct=tbr_pct,
+                tbr_pct=history_tbr_pct(cgm, subject, candidate_timestamp),
                 diabetes_status=diabetes_status,
                 current_carbs_g=base["carbs_g"],
                 candidate_carbs_g=candidate["carbs_g"],
@@ -232,9 +262,16 @@ def evaluate_recommender(
                 )
             )
 
-    strategies = {"model": summarize_records(model_records)}
+    eligible_records = {
+        name: [record for record in records if _eligible(record, min_delta_pct)]
+        for name, records in heuristic_records.items()
+    }
+    strategies = {"model": summarize_records(model_records, len(model_records))}
     strategies.update(
-        {name: summarize_records(records) for name, records in heuristic_records.items()}
+        {
+            name: summarize_records(eligible_records[name], len(records))
+            for name, records in heuristic_records.items()
+        }
     )
 
     heuristic_names = [name for name in HEURISTICS if name != "no_change"]
@@ -246,7 +283,7 @@ def evaluate_recommender(
         keys = model_keys.intersection(
             {
                 (record["subject"], record["meal_type"])
-                for record in heuristic_records[name]
+                for record in eligible_records[name]
             }
         )
         matched[name] = {
@@ -261,7 +298,7 @@ def evaluate_recommender(
             "heuristic": summarize_records(
                 [
                     record
-                    for record in heuristic_records[name]
+                    for record in eligible_records[name]
                     if (record["subject"], record["meal_type"]) in keys
                 ]
             ),
@@ -273,7 +310,11 @@ def evaluate_recommender(
             values["heuristic"]["mean_predicted_reduction"] or 0.0
         )
 
-    best_name = max(heuristic_names, key=gain)
+    best_name = max(
+        heuristic_names,
+        key=lambda name: matched[name]["heuristic"]["mean_predicted_reduction"]
+        or float("-inf"),
+    )
     best = matched[best_name]
     comparison = {
         "best_heuristic": best_name,
@@ -299,7 +340,8 @@ def evaluate_recommender(
         "comparison": comparison,
         "limitations": [
             "avaliacao associativa; nao ha contrafactual intervencionista",
-            "seguranca aplicada antes da selecao final",
+            "modelo e heuristicas filtrados por seguranca e reducao minima de 5%",
+            "atividade permanece do horario de referencia quando ha deslocamento",
             "sem causalidade e sem ajuste de medicacao",
         ],
     }

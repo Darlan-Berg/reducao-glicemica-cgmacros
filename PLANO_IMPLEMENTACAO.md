@@ -641,6 +641,7 @@ Para cada refeição típica:
 **Progresso**
 
 - [x] **D1** — `data/load.py` normaliza BOM, headers, coluna de índice, timestamps e tipos; 45 participantes e 1.706 linhas de refeição lidos sem erro (2026-11-27).
+- [x] **D2** — `data/cgm.py` gera grade de 5 min com Dexcom primário, Libre separada, máscaras e interpolação apenas de lacunas de até 15 min; 141.302 bins em 45 participantes validados, com 89,1% de observações Dexcom (2026-11-27).
 
 ### 8.3 Modelo de refeição — 11 h
 

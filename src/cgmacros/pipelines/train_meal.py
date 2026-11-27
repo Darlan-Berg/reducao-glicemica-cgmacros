@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
 
@@ -11,6 +10,7 @@ from ..data.splits import load_splits
 from ..features.meal import FEATURE_COLUMNS, MealDataset, load_meal_dataset
 from ..models.artifacts import save_model_bundle
 from ..models.baselines import evaluate_baselines
+from ..models.json_utils import to_json_text
 from ..models.meal import VariantResult, evaluate_variant
 
 NO_ACTIVITY_FEATURES = [
@@ -25,9 +25,12 @@ def load_context(artifacts_dir: str | Path) -> tuple[MealDataset, dict[str, Any]
 
 def baseline_summaries(
     baselines: dict[str, dict[str, object]],
-) -> dict[str, dict[str, float]]:
+) -> dict[str, dict[str, Any]]:
     return {
-        name: result["summary"]
+        name: {
+            "summary": result["summary"],
+            "per_subject": result["per_subject"].to_dict(orient="records"),
+        }
         for name, result in baselines.items()
     }
 
@@ -73,7 +76,7 @@ def persist_variant(
         report["ablation"] = ablation
 
     (metrics_dir / "meal.json").write_text(
-        json.dumps(report, ensure_ascii=False, indent=2) + "\n",
+        to_json_text(report),
         encoding="utf-8",
     )
     return report
@@ -94,7 +97,7 @@ def run_ablation(artifacts_dir: str | Path) -> dict[str, Any]:
     mae_with = with_activity.metrics["summary"]["mae"]
     mae_without = without_activity.metrics["summary"]["mae"]
     improvement = mae_without - mae_with
-    selected = "with_activity" if improvement >= 0 else "without_activity"
+    selected = "with_activity" if improvement > 0 else "without_activity"
     report = {
         "mae_with_activity": mae_with,
         "mae_without_activity": mae_without,
@@ -113,7 +116,7 @@ def run_ablation(artifacts_dir: str | Path) -> dict[str, Any]:
     metrics_dir = Path(artifacts_dir) / "metrics"
     metrics_dir.mkdir(parents=True, exist_ok=True)
     (metrics_dir / "ablation.json").write_text(
-        json.dumps(report, ensure_ascii=False, indent=2) + "\n",
+        to_json_text(report),
         encoding="utf-8",
     )
 

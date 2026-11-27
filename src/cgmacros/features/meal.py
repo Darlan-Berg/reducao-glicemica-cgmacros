@@ -144,12 +144,30 @@ def pre_cgm_features(meals: pd.DataFrame, cgm: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows, index=meals.index)
 
 
-def time_since_last_meal(meals: pd.DataFrame) -> pd.Series:
+def time_since_last_meal(
+    meals: pd.DataFrame,
+    history: pd.DataFrame | None = None,
+) -> pd.Series:
+    source = meals if history is None else history
+    history_by_subject = {
+        subject: group["timestamp"].sort_values()
+        for subject, group in source.groupby("subject", sort=False)
+    }
     result = pd.Series(np.nan, index=meals.index, dtype=float)
-    for _, group in meals.groupby("subject", sort=False):
-        ordered = group.sort_values("timestamp")
-        gaps = ordered["timestamp"].diff().dt.total_seconds().div(60)
-        result.loc[ordered.index] = gaps.to_numpy()
+
+    for subject, group in meals.groupby("subject", sort=False):
+        ordered = history_by_subject.get(subject)
+        if ordered is None:
+            continue
+        timestamps = pd.DatetimeIndex(group["timestamp"]).to_numpy()
+        positions = ordered.searchsorted(group["timestamp"], side="left") - 1
+        gaps = np.full(len(group), np.nan, dtype=float)
+        valid = positions >= 0
+        if valid.any():
+            previous = ordered.iloc[positions[valid]].to_numpy()
+            gaps[valid] = (timestamps[valid] - previous) / np.timedelta64(1, "m")
+        result.loc[group.index] = gaps
+
     return result
 
 
@@ -168,7 +186,10 @@ def build_meal_features(
     pre = pre_cgm_features(source, cgm)
     for column in PRE_CGM_FEATURES[:-1]:
         X[column] = pre[column].to_numpy()
-    X["time_since_last_meal_min"] = time_since_last_meal(source).to_numpy()
+    X["time_since_last_meal_min"] = time_since_last_meal(
+        source,
+        history=meals,
+    ).to_numpy()
 
     for column in ADJUSTED_MACRO_FEATURES:
         X[column] = source[column].to_numpy()

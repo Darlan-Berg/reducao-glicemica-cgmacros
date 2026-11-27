@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -11,6 +10,7 @@ import pandas as pd
 from xgboost import XGBRegressor
 
 from ..config import CONFIG
+from .json_utils import from_json_text, to_json_text
 from .meal import TARGET_TRANSFORMS, invert_transform
 
 
@@ -46,7 +46,7 @@ def save_model_bundle(
     }
     joblib.dump(model, models_dir / "meal.joblib")
     (models_dir / "meal_features.json").write_text(
-        json.dumps(metadata, ensure_ascii=False, indent=2) + "\n",
+        to_json_text(metadata),
         encoding="utf-8",
     )
     return metadata
@@ -61,7 +61,7 @@ def load_model_bundle(artifacts_dir: str | Path) -> MealModelBundle:
     if not metadata_path.is_file():
         raise FileNotFoundError(metadata_path)
 
-    metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    metadata = from_json_text(metadata_path.read_text(encoding="utf-8"))
     features = metadata.get("features")
     if not isinstance(features, list) or not features:
         raise ValueError("bundle sem lista de features")

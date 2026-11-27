@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pandas as pd
 
-_INDEX_COLUMNS = {"", "index", "level_0"}
+_INDEX_COLUMNS = {"", "index", "level_0", "recordindex"}
 _TEXT_COLUMNS = {
     "timestamp",
     "meal_type",

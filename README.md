@@ -42,7 +42,15 @@ Configurações de execução:
 
 ## Uso
 
-Os comandos abaixo descrevem o pipeline previsto. Neste ponto da implementação, instalação e configuração determinística já estão disponíveis; `prepare`, `train-meal` e `demo` entram em funcionamento com as tarefas seguintes do plano.
+Neste ponto, instalação, configuração determinística e a preparação em nível de biblioteca (`cgmacros.pipelines.prepare.prepare`) estão disponíveis; as interfaces CLI `prepare`, `train-meal` e `demo` entram em funcionamento com as tarefas seguintes do plano.
+
+```python
+from cgmacros.pipelines.prepare import prepare
+
+report = prepare("/caminho/para/CGMacros", "artifacts")
+```
+
+Os comandos abaixo descrevem o pipeline previsto via CLI:
 
 ```bash
 python -m cgmacros prepare \

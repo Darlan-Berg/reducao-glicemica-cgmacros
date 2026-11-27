@@ -644,16 +644,16 @@ Para cada refeição típica:
 
 **Progresso**
 
-- [x] **D1** — `data/load.py` normaliza BOM, headers, coluna de índice, timestamps e tipos; 45 participantes e 1.706 linhas de refeição lidos sem erro (2026-11-27).
+- [x] **D1** — `data/load.py` normaliza BOM, headers, coluna de índice (incluindo `recordindex`), timestamps e tipos; 45 participantes e 1.706 linhas de refeição lidos sem erro (2026-11-27).
 - [x] **D2** — `data/cgm.py` gera grade de 5 min com Dexcom primário, Libre separada, máscaras e interpolação apenas de lacunas de até 15 min; 141.302 bins em 45 participantes validados, com 89,1% de observações Dexcom (2026-11-27).
 - [x] **D3** — `data/static.py` limpa `bio.csv`, converte sexo/HbA1c, calcula HOMA-IR e deriva status; 45 participantes validados com 15 saudáveis, 16 pré-diabetes e 14 T2D (2026-11-27).
 - [x] **D4** — `data/meals.py` extrai e normaliza 1.706 refeições para breakfast/lunch/dinner/snack, incluindo `Snacks` e `snack 1`; coluna `amount_consumed` padronizada mesmo nos arquivos ausentes (2026-11-27).
-- [x] **D5** — Macros ajustados por `amount_consumed / 100`, com flag de ausência, `fiber_missing_flag` e `macro_outlier_flag` pelos ranges do dicionário; 64 ausências, 587 fibras ausentes/zero e 45 calorias não positivas detectadas (2026-11-27).
-- [x] **D6** — `data/meals.py` calcula baseline, iAUC positivo 0–2 h, pico, glicemia 2 h, tempo até o pico e flags de sobreposição/cobertura; 1.645 alvos válidos, 14,7% de sobreposição e 96,8% de cobertura mínima (2026-11-27).
+- [x] **D5** — Macros ajustados por `amount_consumed / 100`, com flags de ausência e valor fora de 0–100 (tratado como 100%), `fiber_missing_flag` e `macro_outlier_flag`; 64 ausências, 131 inválidos, 587 fibras ausentes/zero e 45 calorias não positivas detectadas (2026-11-27).
+- [x] **D6** — `data/meals.py` calcula baseline, iAUC positivo 0–2 h, pico, glicemia 2 h, tempo até o pico e flags de sobreposição, cobertura e validade do alvo; 1.645 alvos válidos, 25,6% de sobreposição bidirecional e 96,8% de cobertura mínima (2026-11-27).
 - [x] **D7** — `data/activity.py` gera grade de 5 min e sete features pré-refeição para 1.706 refeições; METs divididos por 10, sem uso de atividade pós-refeição, com cobertura de 76,9% de METs e 94,4% de HR (2026-11-27).
-- [x] **D8** — `data/splits.py` cria 5 folds com `GroupKFold` por participante, seed 42 e 9 participantes por teste; validado sem interseção treino/teste e cobertura única de todos os sujeitos (2026-11-27).
-- [x] **D9** — `pipelines/prepare.py` gera `data_version`, contagens e flags de QC em `qc.json`; 45 participantes, 1.706 refeições, 1.645 alvos e coberturas pré-refeição validados e serializados (2026-11-27).
-- [x] **D10** — `pipelines/prepare.py` salva quatro Parquets, `splits.json` e `qc.json` em `artifacts/processed`; execução duplicada validada como idempotente com shapes (45,9), (141302,6), (1706,24) e (141302,7) (2026-11-27).
+- [x] **D8** — `data/splits.py` cria 5 folds com `GroupKFold` por participante, seed 42 registrado como metadado e `GroupKFold` determinístico não embaralhado; 9 participantes por teste, sem interseção treino/teste e com cobertura única de todos os sujeitos (2026-11-27).
+- [x] **D9** — `pipelines/prepare.py` gera `data_version` por hash dos bytes, contagens e flags de QC em `qc.json`, incluindo `cgm_unobserved_bins`; 45 participantes, 1.706 refeições, 1.645 alvos e coberturas pré-refeição validados e serializados (2026-11-27).
+- [x] **D10** — `pipelines/prepare.py` salva quatro Parquets, `splits.json` e `qc.json` em `artifacts/processed`; execução duplicada validada como idempotente com shapes (45,9), (141302,6), (1706,26) e (141302,7) (2026-11-27).
 
 ### 8.3 Modelo de refeição — 11 h
 

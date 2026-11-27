@@ -667,6 +667,10 @@ Para cada refeição típica:
 | M6 | Importância de features | P3 | Figura/tabela opcional |
 | M7 | Análise de erros | P1 | Erros por status e tipo de refeição |
 
+**Progresso**
+
+- [x] **M1** — `features/meal.py` monta 37 features para 1.211 refeições elegíveis (alvo válido sem sobreposição) de 44 participantes, sem `subject`, timestamp, alvos, CGM pós-refeição ou atividade pós-refeição na matriz (2026-11-27).
+
 ### 8.4 Recomendador — 10 h
 
 | ID | Tarefa | Owner | Aceite |

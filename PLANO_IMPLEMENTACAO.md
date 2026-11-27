@@ -311,8 +311,9 @@ No servidor, o treino oficial grava em `artifacts/<sha>/` e `artifacts/current` 
 | `peak` | float | Pico acima do baseline |
 | `glucose_2h` | float | CGM 2 h após |
 | `time_to_peak` | float | Minutos até o pico |
-| `overlap_flag` | int | Outra refeição em até 2 h |
+| `overlap_flag` | int | Outra refeição em até 2 h em qualquer direção |
 | `coverage_flag` | int | Cobertura mínima de CGM |
+| `target_valid_flag` | int | Alvo utilizável após baseline, cobertura e valores finitos |
 | `fiber_missing_flag` | int | Fibra zero/ausente |
 | `macro_outlier_flag` | int | Macro fora dos ranges do dicionário |
 

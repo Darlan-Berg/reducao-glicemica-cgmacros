@@ -34,6 +34,7 @@ TARGET_COLUMNS = [
     "time_to_peak",
     "overlap_flag",
     "coverage_flag",
+    "target_valid_flag",
 ]
 MEAL_COLUMNS = BASE_MEAL_COLUMNS + TARGET_COLUMNS
 ADJUSTED_COLUMNS = {
@@ -108,7 +109,7 @@ def add_targets(meals: pd.DataFrame, cgm: pd.DataFrame) -> pd.DataFrame:
     for _, group in result.groupby("subject", sort=False):
         ordered = group.sort_values("timestamp")
         gap = ordered["timestamp"].diff().dt.total_seconds().div(60)
-        flagged = gap.shift(-1) <= OVERLAP_WINDOW_MINUTES
+        flagged = gap.le(OVERLAP_WINDOW_MINUTES) | gap.shift(-1).le(OVERLAP_WINDOW_MINUTES)
         result.loc[ordered.index, "overlap_flag"] = flagged.fillna(False).astype("int8").to_numpy()
 
     grids = {
@@ -119,6 +120,7 @@ def add_targets(meals: pd.DataFrame, cgm: pd.DataFrame) -> pd.DataFrame:
     for column in ("baseline_glucose", "iauc_0_2h", "peak", "glucose_2h", "time_to_peak"):
         result[column] = np.nan
     result["coverage_flag"] = np.int8(0)
+    result["target_valid_flag"] = np.int8(0)
 
     for index, row in result.iterrows():
         grid = grids.get(row["subject"])
@@ -154,6 +156,7 @@ def add_targets(meals: pd.DataFrame, cgm: pd.DataFrame) -> pd.DataFrame:
         result.at[index, "peak"] = float(post_values[peak_index] - baseline)
         result.at[index, "glucose_2h"] = float(post_values[-1])
         result.at[index, "time_to_peak"] = float(POST_OFFSETS[peak_index])
+        result.at[index, "target_valid_flag"] = np.int8(1)
 
     return result.loc[:, MEAL_COLUMNS]
 

@@ -57,7 +57,7 @@ def build_qc_report(
     activity_features: pd.DataFrame,
     splits: dict[str, Any],
 ) -> dict[str, Any]:
-    targets_valid = meals["baseline_glucose"].notna()
+    targets_valid = meals["target_valid_flag"].astype(bool)
 
     return {
         "data_version": data_version(data_root),
@@ -80,6 +80,7 @@ def build_qc_report(
             "calories_nonpositive": int((meals["calories"] <= 0).sum()),
             "overlap": int(meals["overlap_flag"].sum()),
             "cgm_coverage_ok": int(meals["coverage_flag"].sum()),
+            "target_valid_flag": int(meals["target_valid_flag"].sum()),
             "activity_missing": int(activity_features["act_missing"].sum()),
         },
         "coverage": {

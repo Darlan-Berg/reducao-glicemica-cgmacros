@@ -651,6 +651,7 @@ Para cada refeição típica:
 - [x] **D7** — `data/activity.py` gera grade de 5 min e sete features pré-refeição para 1.706 refeições; METs divididos por 10, sem uso de atividade pós-refeição, com cobertura de 76,9% de METs e 94,4% de HR (2026-11-27).
 - [x] **D8** — `data/splits.py` cria 5 folds com `GroupKFold` por participante, seed 42 e 9 participantes por teste; validado sem interseção treino/teste e cobertura única de todos os sujeitos (2026-11-27).
 - [x] **D9** — `pipelines/prepare.py` gera `data_version`, contagens e flags de QC em `qc.json`; 45 participantes, 1.706 refeições, 1.645 alvos e coberturas pré-refeição validados e serializados (2026-11-27).
+- [x] **D10** — `pipelines/prepare.py` salva quatro Parquets, `splits.json` e `qc.json` em `artifacts/processed`; execução duplicada validada como idempotente com shapes (45,9), (141302,6), (1706,24) e (141302,7) (2026-11-27).
 
 ### 8.3 Modelo de refeição — 11 h
 

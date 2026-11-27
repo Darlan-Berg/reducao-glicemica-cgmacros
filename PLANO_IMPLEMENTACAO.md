@@ -699,6 +699,7 @@ Para cada refeição típica:
 - [x] **R3** — `recommender/filters.py` aplica suporte mínimo (`n >= 3`) e remove extrapolação/extremos sem descartar `sem_mudança`; as 176 refeições típicas e 5.866 saídas permaneceram após a filtragem (2026-11-27).
 - [x] **R4** — `recommender/ranking.py` pontua candidatos com delta preditivo, penalidades e confiança, e monta plano rolante de 3 dias com 1–2 oportunidades/dia sem repetir tipo de refeição; 1.061 candidatos elegíveis geraram planos para 36 participantes (2026-11-27).
 - [x] **R5** — `recommender/safety.py` bloqueia redução de carboidratos com CGM pré-refeição <70 mg/dL, limita reduções agressivas em 70–90 mg/dL ou TBR >4%, e registra acompanhamento para T2D; 1.052 candidatos seguros permaneceram, com flags `hypoglycemia_pre_meal`, `low_pre_meal_glucose` e `t2d_monitoring` (2026-11-27).
+- [x] **R6** — `recommender/output.py` serializa e valida o schema do JSON por participante, e `examples/subject_12.json` foi gerado com 3 dias, 2 oportunidades, notas de segurança e disclaimer (2026-11-27).
 
 ### 8.5 CLI, README e testes — 7 h
 

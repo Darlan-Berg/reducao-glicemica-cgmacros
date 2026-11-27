@@ -1,0 +1,96 @@
+{
+  "subject": "12",
+  "generated_at": "2026-11-27T12:00:00Z",
+  "model": {
+    "iauc_mae": 2012.4,
+    "n_train": 1211,
+    "n_features": 30
+  },
+  "days": [
+    {
+      "day": 1,
+      "opportunities": [
+        {
+          "meal_type": "lunch",
+          "time_window": "13:42-14:42",
+          "current": {
+            "calories": 563.25,
+            "carbs_g": 59.5,
+            "protein_g": 38.0,
+            "fat_g": 19.25,
+            "fiber_g": 8.0
+          },
+          "recommended": {
+            "calories": 515.65,
+            "carbs_g": 47.6,
+            "protein_g": 38.0,
+            "fat_g": 19.25,
+            "fiber_g": 8.0
+          },
+          "changes": [
+            "reduzir carboidratos em ~20%",
+            "antecipar horário em 30 min"
+          ],
+          "predicted_iauc_current": 4690.0,
+          "predicted_iauc_recommended": 3698.3,
+          "predicted_reduction": 991.7,
+          "confidence": "high",
+          "safety": {
+            "flags": [
+              "t2d_monitoring"
+            ],
+            "notes": [
+              "não alterar medicação",
+              "mudanças alimentares exigem acompanhamento",
+              "não prometer perda de peso"
+            ]
+          }
+        },
+        {
+          "meal_type": "breakfast",
+          "time_window": "08:52-09:52",
+          "current": {
+            "calories": 446.5,
+            "carbs_g": 66.0,
+            "protein_g": 22.0,
+            "fat_g": 10.5,
+            "fiber_g": 0.0
+          },
+          "recommended": {
+            "calories": 486.5,
+            "carbs_g": 66.0,
+            "protein_g": 32.0,
+            "fat_g": 10.5,
+            "fiber_g": 0.0
+          },
+          "changes": [
+            "aumentar proteína em ~10 g"
+          ],
+          "predicted_iauc_current": 7548.4,
+          "predicted_iauc_recommended": 6027.7,
+          "predicted_reduction": 1520.7,
+          "confidence": "high",
+          "safety": {
+            "flags": [
+              "t2d_monitoring"
+            ],
+            "notes": [
+              "não alterar medicação",
+              "mudanças alimentares exigem acompanhamento",
+              "não prometer perda de peso"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "day": 2,
+      "opportunities": []
+    },
+    {
+      "day": 3,
+      "opportunities": []
+    }
+  ],
+  "disclaimer": "Estimativa associacional; não é prescrição médica."
+}

@@ -1,5 +1,6 @@
 from .candidates import generate_candidates, generate_candidates_table
 from .filters import filter_candidates, filter_extreme_candidates, supported_typical
+from .output import build_subject_payload, validate_subject_payload, write_subject_payload
 from .ranking import build_three_day_plan, rank_candidates, recommend_days
 from .safety import DISCLAIMER, assess_candidate_safety, history_tbr_pct
 from .typical import typical_meals
@@ -7,6 +8,7 @@ from .typical import typical_meals
 __all__ = [
     "DISCLAIMER",
     "assess_candidate_safety",
+    "build_subject_payload",
     "build_three_day_plan",
     "filter_candidates",
     "filter_extreme_candidates",
@@ -17,4 +19,6 @@ __all__ = [
     "recommend_days",
     "supported_typical",
     "typical_meals",
+    "validate_subject_payload",
+    "write_subject_payload",
 ]

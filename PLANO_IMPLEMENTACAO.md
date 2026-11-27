@@ -694,7 +694,8 @@ Para cada refeição típica:
 
 **Progresso**
 
-- [x] **R1** — `recommender/typical.py` calcula refeições típicas pela mediana dos macros ajustados nos últimos 6 dias (mínimo 3 refeições), com fallback para mediana da população por status; 176 combinações para 44 participantes (140 por participante e 36 por status) (2026-11-27).
+- [x] **R1** — `recommender/typical.py` calcula refeições típicas pela mediana dos macros ajustados nos últimos 6 dias (mínimo 3 refeições), com fallback para mediana da população por status quando não há dados suficientes ou a mediana é zerada; 176 combinações para 44 participantes (137 por participante e 39 por status) (2026-11-27).
+- [x] **R2** — `recommender/candidates.py` gera combinações isocalóricas de carboidratos, fibra, proteína, gordura e horário, com no máximo 2 grupos alterados, limites [p05, p95] e filtros de extremos; 5.866 saídas para 176 refeições típicas (5.802 candidatos e 64 `sem_mudança`), todas dentro de ±10% sem relaxamento (2026-11-27).
 
 ### 8.5 CLI, README e testes — 7 h
 

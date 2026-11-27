@@ -47,6 +47,15 @@ def _summarize(group: pd.DataFrame) -> dict[str, object]:
     }
 
 
+def _summary_has_macros(summary: dict[str, object]) -> bool:
+    medians = summary["median"]
+    return estimate_calories(
+        float(medians["adj_carbs"]),
+        float(medians["adj_protein"]),
+        float(medians["adj_fat"]),
+    ) > 0
+
+
 def typical_meals(
     frame: pd.DataFrame,
     static: pd.DataFrame,
@@ -109,6 +118,7 @@ def typical_meals(
             if (
                 subject_summary is not None
                 and int(subject_summary["n"]) >= min_meals
+                and _summary_has_macros(subject_summary)
             ):
                 summary = subject_summary
                 source = "subject"
@@ -117,11 +127,13 @@ def typical_meals(
                 summary = population_summaries.get((status, meal_type))
                 source = "population_status"
                 window_end = global_end
+                if summary is not None and not _summary_has_macros(summary):
+                    summary = None
                 if summary is None:
                     summary = global_summaries.get(meal_type)
                     source = "population"
-                    if summary is None:
-                        continue
+                if summary is None or not _summary_has_macros(summary):
+                    continue
 
             medians = summary["median"]
             lower = summary["p05"]

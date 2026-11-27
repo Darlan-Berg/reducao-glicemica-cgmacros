@@ -1,0 +1,90 @@
+{
+  "n_typical_groups": 176,
+  "n_candidates": 5866,
+  "n_model_groups": 106,
+  "model_info": {
+    "iauc_mae": 2012.4,
+    "n_features": 30
+  },
+  "strategies": {
+    "model": {
+      "groups": 106,
+      "safe_rate": 1.0,
+      "observed_iauc_mae": 1829.9,
+      "baseline_prediction_mae": 1829.9,
+      "mean_predicted_reduction": 1023.3,
+      "median_predicted_reduction": 909.6,
+      "mean_relative_reduction": 0.2848,
+      "mean_calorie_deviation_pct": 5.4,
+      "mean_changed_groups": 0.94
+    },
+    "carbs_20": {
+      "groups": 57,
+      "safe_rate": 0.9825,
+      "observed_iauc_mae": 1466.8,
+      "baseline_prediction_mae": 1466.8,
+      "mean_predicted_reduction": 508.2,
+      "median_predicted_reduction": 472.7,
+      "mean_relative_reduction": 0.1756,
+      "mean_calorie_deviation_pct": 8.4,
+      "mean_changed_groups": 1.0
+    },
+    "fiber_5": {
+      "groups": 90,
+      "safe_rate": 1.0,
+      "observed_iauc_mae": 1901.3,
+      "baseline_prediction_mae": 1901.3,
+      "mean_predicted_reduction": 361.5,
+      "median_predicted_reduction": 230.1,
+      "mean_relative_reduction": 0.072,
+      "mean_calorie_deviation_pct": 0.0,
+      "mean_changed_groups": 1.0
+    },
+    "protein_5": {
+      "groups": 106,
+      "safe_rate": 1.0,
+      "observed_iauc_mae": 1831.3,
+      "baseline_prediction_mae": 1831.3,
+      "mean_predicted_reduction": 336.8,
+      "median_predicted_reduction": 217.1,
+      "mean_relative_reduction": 0.0586,
+      "mean_calorie_deviation_pct": 4.6,
+      "mean_changed_groups": 1.0
+    },
+    "time_minus_30": {
+      "groups": 111,
+      "safe_rate": 1.0,
+      "observed_iauc_mae": 1765.0,
+      "baseline_prediction_mae": 1765.0,
+      "mean_predicted_reduction": 37.5,
+      "median_predicted_reduction": 25.3,
+      "mean_relative_reduction": 0.0081,
+      "mean_calorie_deviation_pct": 0.0,
+      "mean_changed_groups": 0.0
+    },
+    "no_change": {
+      "groups": 111,
+      "safe_rate": 1.0,
+      "observed_iauc_mae": 1765.0,
+      "baseline_prediction_mae": 1765.0,
+      "mean_predicted_reduction": 0.0,
+      "median_predicted_reduction": 0.0,
+      "mean_relative_reduction": 0.0,
+      "mean_calorie_deviation_pct": 0.0,
+      "mean_changed_groups": 0.0
+    }
+  },
+  "comparison": {
+    "best_heuristic": "time_minus_30",
+    "matched_groups": 106,
+    "model_mean_predicted_reduction": 1023.3,
+    "heuristic_mean_predicted_reduction": 41.7,
+    "mean_predicted_reduction_gain": 981.6,
+    "mean_relative_reduction_gain": 0.2732
+  },
+  "limitations": [
+    "avaliacao associativa; nao ha contrafactual intervencionista",
+    "seguranca aplicada antes da selecao final",
+    "sem causalidade e sem ajuste de medicacao"
+  ]
+}

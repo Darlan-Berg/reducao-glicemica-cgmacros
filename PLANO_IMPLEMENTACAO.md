@@ -700,6 +700,7 @@ Para cada refeição típica:
 - [x] **R4** — `recommender/ranking.py` pontua candidatos com delta preditivo, penalidades e confiança, e monta plano rolante de 3 dias com 1–2 oportunidades/dia sem repetir tipo de refeição; 1.061 candidatos elegíveis geraram planos para 36 participantes (2026-11-27).
 - [x] **R5** — `recommender/safety.py` bloqueia redução de carboidratos com CGM pré-refeição <70 mg/dL, limita reduções agressivas em 70–90 mg/dL ou TBR >4%, e registra acompanhamento para T2D; 1.052 candidatos seguros permaneceram, com flags `hypoglycemia_pre_meal`, `low_pre_meal_glucose` e `t2d_monitoring` (2026-11-27).
 - [x] **R6** — `recommender/output.py` serializa e valida o schema do JSON por participante, e `examples/subject_12.json` foi gerado com 3 dias, 2 oportunidades, notas de segurança e disclaimer (2026-11-27).
+- [x] **R7** — `recommender/evaluation.py` compara o recomendador com heurísticas em `artifacts/metrics/recommender_evaluation.json`; em 106 grupos pareados, redução preditiva média foi 1023,3 contra 41,7 da melhor heurística (`time_minus_30`), ganho de 981,6 mg/dL·min e 27,3 p.p., com limitação associativa explícita (2026-11-27).
 
 ### 8.5 CLI, README e testes — 7 h
 

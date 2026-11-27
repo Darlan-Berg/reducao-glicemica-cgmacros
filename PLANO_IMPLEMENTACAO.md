@@ -1,0 +1,1052 @@
+# Plano de Implementação — Recomendador de Hábitos Alimentares com CGMacros
+
+**Status:** pronto para execução  
+**Equipe:** 3 pessoas  
+**Disponibilidade:** 4 h por pessoa por dia, durante 4 dias (48 pessoa-horas)  
+**Servidor:** Ubuntu com 16 GB de RAM e acesso livre para instalar pacotes  
+**Entrega:** código-fonte Python + CLI + README + teste smoke  
+**Data:** 2026-11-27
+
+---
+
+## 1. Objetivo
+
+Dado o histórico de **6 dias** de um participante, recomendar **1–2 oportunidades de mudança alimentar por dia** para os **3 dias seguintes**, no nível de **nutrientes e timing**, com o objetivo de reduzir a exposição glicêmica pós-prandial.
+
+A pergunta do projeto é:
+
+> Quais mudanças aproximadamente isocalóricas na composição e no horário das refeições tendem a reduzir o iAUC pós-prandial dos próximos 3 dias, para este participante?
+
+O projeto **não** recomenda atividades físicas. Atividade é usada apenas como **contexto pré-refeição**.
+
+### Métrica principal
+
+- iAUC positivo de 0–2 h acima da glicemia pré-refeição.
+- Secundários: pico pós-prandial e glicemia 2 h após a refeição.
+- Resumo de 3 dias: soma dos iAUC previstos das refeições recomendadas.
+
+### Fora do escopo
+
+- Recomendação de atividade física.
+- Previsão de TIR/TBR/TAR em 3 dias.
+- Alimentos específicos, receitas ou cardápios fechados.
+- Índice glicêmico, carga glicêmica, sódio ou grupos alimentares.
+- Fotos de refeições.
+- Microbioma e gut health.
+- Ajuste de medicação.
+- Alegação causal.
+- Deep learning.
+- Demo interativa.
+- Relatório separado; o README é a documentação do código.
+
+---
+
+## 2. Decisões congeladas
+
+| Tema | Decisão |
+|---|---|
+| Sensor primário | Dexcom |
+| Sensor de sensibilidade | Libre |
+| Grade temporal | 5 min |
+| Unidade de modelagem | Refeição |
+| Alvo principal | iAUC positivo 0–2 h |
+| Modelo | XGBoost com parâmetros fixos |
+| Validação | GroupKFold por participante |
+| Recomendação | Nutrientes + timing, aproximadamente isocalórica |
+| Atividade | Apenas features pré-refeição |
+| Oportunidades | 1–2 por dia |
+| Interface | CLI Python |
+| Documentação | README |
+| Deep learning | Não |
+| Fotos | Não |
+| Causalidade | Não alegar |
+| Entrega | Código-fonte apresentável |
+
+---
+
+## 3. Fatos relevantes do dataset
+
+### 3.1 Estrutura
+
+- 45 participantes.
+- IDs presentes: 1–49, com ausência de 24, 25, 37 e 40.
+- 1.706 refeições.
+- 9 esquemas de colunas diferentes.
+- Arquivos com BOM, coluna de índice e espaços no nome de colunas.
+- Datas deslocadas em ±365–720 dias; não usar dia da semana ou estação.
+
+### 3.2 CGM
+
+- Libre nativo a cada 15 min; Dexcom nativo a cada 5 min.
+- Ambos interpolados para 1 min no arquivo original.
+- Cobertura Dexcom: 91,6%.
+- Cobertura Libre: aproximadamente 100%.
+- Discrepância mediana Libre − Dexcom: −32,2 mg/dL.
+- MAE entre sensores: 34,7 mg/dL.
+- Correlação: 0,83.
+- Decisão: usar Dexcom como primário e Libre como sensibilidade.
+
+### 3.3 Refeições
+
+- 1.706 refeições.
+- 98,8% têm Dexcom antes e 2 h depois.
+- 14,7% têm outra refeição em até 2 h.
+- 97,4% têm macros positivos.
+- Fibra zero ou ausente em aproximadamente 34%.
+- 45 refeições com calorias não positivas.
+- 40 refeições com macros incompatíveis com as calorias.
+- Valores extremos observados: fibra de 2.830 g, carboidratos de 761 g e calorias de 2.826.
+- `Amount Consumed` ausente em 2 arquivos e com espaço final em 1 arquivo.
+- `Sugar` existe em apenas 1 arquivo.
+- Fotos existem, mas não têm rótulos de alimentos; não serão usadas.
+
+### 3.4 Atividade como contexto
+
+Cobertura de dados de atividade nas 2 h anteriores às refeições:
+
+| Sinal | Cobertura |
+|---|---:|
+| Calorias de atividade | 98,7% |
+| HR | 97,0% |
+| METs | 77,4% |
+| Intensity | 22,3% |
+
+- `METs` é fornecido multiplicado por 10.
+- `Intensity` não é documentado e aparece em poucos arquivos.
+- `Steps` existe em apenas 1 arquivo.
+- Não há modalidade de exercício.
+- Não usar atividade pós-refeição como feature.
+
+### 3.5 Dados estáticos
+
+- `bio.csv` tem 45 linhas.
+- Não há coluna explícita de status de diabetes.
+- Derivar status por HbA1c:
+  - saudável: < 5,7%;
+  - pré-diabetes: 5,7–6,4%;
+  - T2D: ≥ 6,5%.
+- Contagem derivada: 15 saudáveis, 16 pré-diabetes e 14 T2D.
+- O dicionário diz mmol/mol, mas os valores estão em %.
+- Não usar `subject` como feature.
+- Não há dados de medicação.
+
+---
+
+## 4. Entregável e definição de pronto
+
+### 4.1 Entregável
+
+Um pacote Python instalável, com:
+
+- pipeline de preparação dos dados;
+- modelo de refeição;
+- recomendador de hábitos alimentares;
+- CLI;
+- README;
+- teste smoke;
+- exemplo de saída em JSON.
+
+### 4.2 Definição de pronto
+
+- [ ] `python -m venv .venv && source .venv/bin/activate && pip install -e .` funciona.
+- [ ] `python -m cgmacros prepare --data-root ... --out artifacts` processa os 45 participantes.
+- [ ] `python -m cgmacros train-meal --artifacts artifacts` treina, avalia e salva o modelo.
+- [ ] `python -m cgmacros demo --subject 12 --artifacts artifacts` imprime um plano de 3 dias.
+- [ ] `examples/subject_12.json` é gerado.
+- [ ] `pytest -q` passa.
+- [ ] README explica instalação, uso, modelo, resultados e limitações.
+- [ ] Nenhum dado bruto ou artefato pesado está no Git.
+- [ ] Nenhuma feature usa informação posterior à refeição.
+- [ ] Nenhum split mistura participantes entre treino e teste.
+- [ ] A apresentação do código cabe em 5–8 min.
+
+---
+
+## 5. Arquitetura do repositório
+
+```text
+cgmacros-recommender/
+  README.md
+  pyproject.toml
+  requirements.txt
+  .gitignore
+  config/
+    default.yaml
+  src/cgmacros/
+    __init__.py
+    __main__.py
+    cli.py
+    config.py
+
+    data/
+      __init__.py
+      load.py
+      cgm.py
+      meals.py
+      activity.py
+      static.py
+      splits.py
+
+    features/
+      __init__.py
+      meal.py
+
+    models/
+      __init__.py
+      meal.py
+      metrics.py
+
+    recommend/
+      __init__.py
+      meal.py
+      safety.py
+
+    pipelines/
+      __init__.py
+      prepare.py
+      train_meal.py
+      recommend.py
+
+  tests/
+    test_smoke.py
+
+  examples/
+    subject_12.json
+```
+
+### 5.1 Responsabilidades
+
+| Módulo | Responsabilidade |
+|---|---|
+| `data/load.py` | Ler CSV, normalizar headers, timestamps e tipos |
+| `data/cgm.py` | Gerar grade de 5 min e máscaras de CGM |
+| `data/meals.py` | Extrair refeições, ajustar macros e calcular iAUC |
+| `data/activity.py` | Gerar features de atividade pré-refeição |
+| `data/static.py` | Limpar `bio.csv` e derivar status |
+| `data/splits.py` | Criar folds por participante |
+| `features/meal.py` | Montar a matriz de features por refeição |
+| `models/meal.py` | Treinar, avaliar e salvar o modelo |
+| `models/metrics.py` | MAE, RMSE, Spearman e métricas por participante |
+| `recommend/meal.py` | Gerar e ranquear candidatos isocalóricos |
+| `recommend/safety.py` | Regras de segurança e hipoglicemia |
+| `pipelines/*` | Orquestrar prepare, treino e recomendação |
+| `cli.py` | Interface de linha de comando |
+
+### 5.2 Artefatos gerados
+
+```text
+artifacts/
+  processed/
+    participants.parquet
+    cgm_5min.parquet
+    meals.parquet
+    activity_5min.parquet
+    splits.json
+  models/
+    meal.joblib
+    meal_features.json
+  metrics/
+    meal.json
+    meal_predictions.csv
+  examples/
+    subject_12.json
+```
+
+`artifacts/` e os dados brutos devem estar no `.gitignore`.
+
+No servidor, o treino oficial grava em `artifacts/<sha>/` e `artifacts/current` aponta para o resultado validado (ver 10.7).
+
+---
+
+## 6. Contrato de dados
+
+### 6.1 `participants.parquet`
+
+| Coluna | Tipo | Descrição |
+|---|---|---|
+| `subject` | string | ID do participante |
+| `age` | float | Idade |
+| `sex` | category | F/M |
+| `bmi` | float | IMC |
+| `hba1c` | float | HbA1c em % |
+| `fasting_glucose` | float | Glicemia de jejum |
+| `insulin` | float | Insulina de jejum |
+| `homa_ir` | float | Insulina × glicemia / 405 |
+| `diabetes_status` | category | healthy, prediabetes, t2d |
+
+### 6.2 `cgm_5min.parquet`
+
+| Coluna | Tipo | Descrição |
+|---|---|---|
+| `subject` | string | ID |
+| `timestamp` | datetime | Timestamp |
+| `dexcom` | float | Glicose Dexcom |
+| `libre` | float | Glicose Libre |
+| `cgm_source` | category | dexcom, libre |
+| `cgm_mask` | int | 1 observado, 0 ausente/interpolado |
+
+### 6.3 `meals.parquet`
+
+| Coluna | Tipo | Descrição |
+|---|---|---|
+| `subject` | string | ID |
+| `timestamp` | datetime | Início da refeição |
+| `meal_type` | category | breakfast, lunch, dinner, snack |
+| `calories` | float | Calorias informadas |
+| `carbs` | float | Carboidratos informados |
+| `protein` | float | Proteína informada |
+| `fat` | float | Gordura informada |
+| `fiber` | float | Fibra informada |
+| `amount_consumed` | float | Percentual consumido |
+| `adj_calories` | float | Calorias ajustadas por `amount_consumed` |
+| `adj_carbs` | float | Carboidratos ajustados |
+| `adj_protein` | float | Proteína ajustada |
+| `adj_fat` | float | Gordura ajustada |
+| `adj_fiber` | float | Fibra ajustada |
+| `baseline_glucose` | float | Média do CGM nos 15 min anteriores |
+| `iauc_0_2h` | float | iAUC positivo 0–2 h |
+| `peak` | float | Pico acima do baseline |
+| `glucose_2h` | float | CGM 2 h após |
+| `time_to_peak` | float | Minutos até o pico |
+| `overlap_flag` | int | Outra refeição em até 2 h |
+| `coverage_flag` | int | Cobertura mínima de CGM |
+| `fiber_missing_flag` | int | Fibra zero/ausente |
+| `macro_outlier_flag` | int | Macro fora dos ranges do dicionário |
+
+### 6.4 `activity_5min.parquet`
+
+| Coluna | Tipo | Descrição |
+|---|---|---|
+| `subject` | string | ID |
+| `timestamp` | datetime | Timestamp |
+| `hr` | float | Frequência cardíaca |
+| `calories_activity` | float | Calorias de atividade |
+| `mets` | float | METs divididos por 10 |
+| `intensity` | float | Intensidade, quando disponível |
+| `activity_mask` | int | 1 observado, 0 ausente |
+
+### 6.5 `splits.json`
+
+```json
+{
+  "seed": 42,
+  "n_splits": 5,
+  "folds": [
+    {"fold": 0, "train": ["1", "2"], "test": ["3"]}
+  ]
+}
+```
+
+### 6.6 Regras de preparação
+
+- [ ] Normalizar nomes de colunas: remover BOM, espaços e diferenças de caixa.
+- [ ] Remover coluna de índice quando existir.
+- [ ] Padronizar `Meal Type` para breakfast, lunch, dinner, snack.
+- [ ] Tratar `snack 1` e `Snacks` como snack.
+- [ ] Converter timestamps para `datetime`.
+- [ ] Ajustar macros por `amount_consumed / 100`.
+- [ ] Se `amount_consumed` estiver ausente, assumir 100% e marcar flag.
+- [ ] Sinalizar macros fora dos ranges do dicionário.
+- [ ] Sinalizar fibra zero/ausente; não imputar como zero automaticamente.
+- [ ] Usar Dexcom como primário.
+- [ ] Interpolar apenas lacunas curtas de CGM; não extrapolar.
+- [ ] Exigir cobertura mínima de 80% dos bins esperados em 0–2 h.
+- [ ] Excluir refeições com outra refeição em até 2 h no conjunto primário.
+- [ ] Excluir refeições sem baseline ou sem 2 h completas.
+- [ ] Criar folds por participante, sem misturar participantes.
+- [ ] Salvar versão dos dados e contagens de QC.
+
+---
+
+## 7. Especificações técnicas
+
+### 7.1 Cálculo do iAUC
+
+Para cada refeição:
+
+1. Baseline \(G_0\): média do CGM nos 15 min anteriores à refeição.
+2. Série \(G(t)\): CGM em 5 min de 0 a 120 min.
+3. iAUC positivo:
+
+\[
+\text{iAUC}_{0-2h} = \sum_{k=1}^{n} \max(G(t_k) - G_0, 0) \cdot \Delta t
+\]
+
+4. Unidade: mg/dL·min. Dividir por 60 para mg/dL·h, se desejado.
+5. Secundários:
+   - pico = \(\max G(t) - G_0\);
+   - glicemia 2 h = \(G(120)\);
+   - tempo até o pico.
+
+Não usar iAUC negativo para “premiar” queda de glicose. Hipoglicemia é tratada como segurança.
+
+### 7.2 Features do modelo de refeição
+
+#### Pré-refeição
+
+- `pre_cgm_mean_15`
+- `pre_cgm_min_15`
+- `pre_cgm_max_15`
+- `pre_cgm_slope_30`
+- `time_since_last_meal_min`
+
+#### Refeição
+
+- `adj_calories`
+- `adj_carbs`
+- `adj_protein`
+- `adj_fat`
+- `adj_fiber`
+- `carb_ratio`
+- `fiber_carb_ratio`
+- `protein_cal_ratio`
+- `fat_cal_ratio`
+- `meal_type` one-hot
+- `hour_sin`
+- `hour_cos`
+
+#### Atividade prévia
+
+- `act_met_min_2h`
+- `act_mod_min_2h`
+- `act_vig_min_2h`
+- `act_hr_mean_2h`
+- `act_hr_max_2h`
+- `act_minutes_since_bout`
+- `act_missing`
+
+#### Estáticas
+
+- `age`
+- `sex_m`
+- `bmi`
+- `hba1c`
+- `fasting_glucose`
+- `insulin`
+- `homa_ir`
+- `diabetes_status` one-hot
+
+#### Proibido usar
+
+- CGM pós-refeição.
+- Atividade pós-refeição.
+- Refeições futuras.
+- `subject`.
+- Caminho da imagem.
+- Qualquer informação posterior ao início da refeição.
+
+### 7.3 Modelo
+
+- XGBoost para regressão.
+- Parâmetros iniciais:
+
+```python
+XGBRegressor(
+    objective="reg:squarederror",
+    n_estimators=300,
+    max_depth=4,
+    learning_rate=0.05,
+    subsample=0.8,
+    colsample_bytree=0.8,
+    random_state=42,
+    n_jobs=4,
+)
+```
+
+- Testar `log1p(iAUC)` vs iAUC bruto; escolher por MAE na validação agrupada.
+- Se usar `log1p`, reverter com `expm1` antes de calcular métricas.
+- Salvar modelo com `joblib`.
+- Salvar lista de features em `meal_features.json`.
+- Não fazer tuning extenso; no máximo uma pequena grade se sobrar tempo.
+
+### 7.4 Baselines
+
+- Média histórica por participante.
+- Regressão linear com apenas carboidratos.
+- Regressão linear/Ridge com CGM pré-refeição + carboidratos.
+- Comparar MAE por participante.
+
+### 7.5 Validação
+
+- `GroupKFold(n_splits=5)` por `subject`.
+- Mesmos folds para todos os modelos e para o recomendador.
+- Métricas:
+  - MAE;
+  - RMSE;
+  - Spearman;
+  - média e desvio por participante.
+- Salvar previsões out-of-fold em `meal_predictions.csv`.
+- Testar ablação:
+  - sem atividade prévia;
+  - com atividade prévia.
+- Se a atividade não melhorar, manter o modelo sem ela e documentar.
+
+### 7.6 Geração de candidatos isocalóricos
+
+Para cada refeição típica:
+
+1. Obter macros medianos do participante para o mesmo `meal_type` nos últimos 6 dias.
+2. Se não houver dados suficientes, usar mediana da população por status e tipo de refeição.
+3. Gerar candidatos:
+   - redução de carboidratos: 0%, 10%, 20%, 30%;
+   - adição de fibra: 0 g, 5 g, 10 g;
+   - adição de proteína: 0 g, 5 g, 10 g;
+   - ajuste de gordura: −5 g, 0 g, +5 g;
+   - deslocamento de horário: −60 min, −30 min, 0 min.
+4. Calcular calorias estimadas:
+
+\[
+\text{calorias} \approx 4 \cdot (\text{carbs} + \text{protein}) + 9 \cdot \text{fat}
+\]
+
+5. Manter candidatos com calorias dentro de ±10% da refeição original; se nenhum passar, relaxar para ±15%.
+6. Manter macros dentro do intervalo [p05, p95] do participante ou da população.
+7. Limitar a no máximo 2 grupos de macros alterados por candidato.
+8. Descartar candidatos extremos:
+   - carboidratos abaixo de 20 g;
+   - calorias abaixo de 70% do original;
+   - qualquer macro negativo.
+9. Se nenhum candidato passar, retornar “sem mudança”.
+
+### 7.7 Ranking e seleção
+
+- Prever iAUC para todos os candidatos.
+- Calcular redução prevista:
+
+\[
+\Delta = \text{iAUC}_{\text{atual}} - \text{iAUC}_{\text{candidato}}
+\]
+
+- Ranquear por \(\Delta\), com penalidades por:
+  - desvio calórico;
+  - número de mudanças;
+  - baixa confiança.
+- Selecionar as 1–2 maiores oportunidades do dia.
+- Critérios:
+  - redução prevista ≥ 5% do iAUC atual;
+  - no máximo uma modificação por refeição;
+  - evitar repetir o mesmo tipo de refeição nos 3 dias se as pontuações forem próximas;
+  - se a incerteza for alta, recomendar mudança menor ou nenhuma.
+- O plano de 3 dias é rolante: pode ser recalculado diariamente com novos dados.
+
+### 7.8 Segurança
+
+- [ ] CGM pré-refeição < 70 mg/dL: não recomendar redução de carboidrato.
+- [ ] CGM pré-refeição 70–90 mg/dL: evitar redução agressiva; priorizar fibra/proteína.
+- [ ] Histórico de TBR > 4%: sinalizar risco e reduzir a agressividade.
+- [ ] T2D: avisar que mudanças alimentares exigem acompanhamento.
+- [ ] Não ajustar medicação.
+- [ ] Não recomendar dietas extremas.
+- [ ] Não prometer perda de peso.
+- [ ] Não alegar causalidade.
+- [ ] Incluir disclaimer no CLI e no README.
+
+### 7.9 Incerteza
+
+- Opcional: treinar 5 modelos com seeds diferentes e usar média e desvio.
+- Ranquear de forma conservadora: `média - 0.5 * desvio`.
+- Se não houver tempo, usar um único modelo e declarar a limitação.
+
+### 7.10 Formato de saída
+
+```json
+{
+  "subject": "12",
+  "generated_at": "2026-11-27T12:00:00",
+  "model": {
+    "iauc_mae": 18.4,
+    "n_train": 1300,
+    "n_features": 32
+  },
+  "days": [
+    {
+      "day": 1,
+      "opportunities": [
+        {
+          "meal_type": "dinner",
+          "time_window": "18:30-19:30",
+          "current": {
+            "calories": 700,
+            "carbs_g": 80,
+            "protein_g": 30,
+            "fat_g": 25,
+            "fiber_g": 4
+          },
+          "recommended": {
+            "calories": 690,
+            "carbs_g": 60,
+            "protein_g": 38,
+            "fat_g": 25,
+            "fiber_g": 10
+          },
+          "changes": [
+            "reduzir carboidratos em ~20%",
+            "aumentar fibra em 5-10 g",
+            "aumentar proteína em 5-8 g"
+          ],
+          "predicted_iauc_current": 42.0,
+          "predicted_iauc_recommended": 31.0,
+          "predicted_reduction": 11.0,
+          "confidence": "medium",
+          "safety": {
+            "flags": [],
+            "notes": [
+              "recomendação condicional à atividade habitual",
+              "não alterar medicação"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "disclaimer": "Estimativa associacional; não é prescrição médica."
+}
+```
+
+---
+
+## 8. Workstreams e tarefas
+
+### 8.1 Infraestrutura e setup — 3 h
+
+| ID | Tarefa | Owner | Aceite |
+|---|---|---|---|
+| I1 | Criar repositório Git e `.gitignore` | P3 | Dados e artefatos ignorados |
+| I2 | Criar `pyproject.toml`, `requirements.txt` e venv | P1 | `pip install -e .` funciona |
+| I3 | Configurar logging, seed e `n_jobs` | P2 | Execução determinística |
+| I4 | Criar `README.md` inicial | P3 | Instalação e comandos documentados |
+
+**Progresso**
+
+- [x] **I1** — Repositório Git inicializado na branch `feat/infra`; `.gitignore` criado para ignorar `CGMacros/`, `artifacts/`, ambientes, caches e modelos (2026-11-27).
+
+### 8.2 Camada de dados — 13 h
+
+| ID | Tarefa | Owner | Aceite |
+|---|---|---|---|
+| D1 | Normalizar headers, BOM, índice e timestamps | P1 | 45 arquivos lidos sem erro |
+| D2 | Gerar CGM em grade de 5 min | P1 | Dexcom primário e máscaras |
+| D3 | Limpar `bio.csv` e derivar status | P1 | 45 participantes com status |
+| D4 | Extrair refeições e normalizar `meal_type` | P2 | 1.706 refeições |
+| D5 | Ajustar macros por `amount_consumed` | P2 | Macros ajustados e flags |
+| D6 | Calcular baseline, iAUC, pico e 2 h | P2 | Alvos calculados |
+| D7 | Gerar features de atividade prévia | P3 | Features por refeição |
+| D8 | Criar folds por participante | P1 | `splits.json` sem vazamento |
+| D9 | Gerar relatório de QC | P3 | Contagens e flags salvos |
+| D10 | Salvar Parquets processados | P1 | `prepare` idempotente |
+
+### 8.3 Modelo de refeição — 11 h
+
+| ID | Tarefa | Owner | Aceite |
+|---|---|---|---|
+| M1 | Montar matriz de features | P2 | Sem colunas proibidas |
+| M2 | Implementar baselines | P2 | MAE por participante |
+| M3 | Treinar XGBoost com GroupKFold | P2 | Modelo e métricas salvos |
+| M4 | Avaliar com e sem atividade prévia | P2 | Ablação registrada |
+| M5 | Salvar modelo e lista de features | P2 | `meal.joblib` e JSON |
+| M6 | Importância de features | P3 | Figura/tabela opcional |
+| M7 | Análise de erros | P1 | Erros por status e tipo de refeição |
+
+### 8.4 Recomendador — 10 h
+
+| ID | Tarefa | Owner | Aceite |
+|---|---|---|---|
+| R1 | Calcular refeição típica por participante | P1 | Mediana por tipo de refeição |
+| R2 | Implementar geração de candidatos | P1 | Candidatos isocalóricos |
+| R3 | Implementar filtros de suporte e extremos | P1 | Sem extrapolação |
+| R4 | Implementar ranking e seleção 1–2/dia | P1 | Saída por dia |
+| R5 | Implementar regras de segurança | P3 | Flags de hipoglicemia |
+| R6 | Gerar exemplo de saída JSON | P3 | `examples/subject_12.json` |
+| R7 | Avaliação offline do recomendador | P2 | Comparação com heurísticas |
+
+### 8.5 CLI, README e testes — 7 h
+
+| ID | Tarefa | Owner | Aceite |
+|---|---|---|---|
+| C1 | Implementar `prepare` | P1 | Roda nos 45 participantes |
+| C2 | Implementar `train-meal` | P2 | Treina e salva |
+| C3 | Implementar `demo` | P3 | Imprime plano de 3 dias |
+| C4 | Implementar `--json` | P3 | JSON válido |
+| C5 | Criar teste smoke | P3 | `pytest -q` passa |
+| C6 | Finalizar README | P3 | Uso, resultados e limitações |
+| C7 | Limpeza e revisão de código | P1/P2 | Sem caminhos fixos |
+
+### 8.6 Apresentação — 2 h
+
+| ID | Tarefa | Owner | Aceite |
+|---|---|---|---|
+| A1 | Roteiro de 5–8 min | P3 | Estrutura pronta |
+| A2 | Ensaio com CLI | Todos | Demo funciona |
+| A3 | Perguntas e limitações | Todos | Respostas preparadas |
+
+---
+
+## 9. Cronograma — 4 dias, 3 pessoas, 4 h/dia
+
+### Dia 1 — Dados
+
+| Pessoa | Tarefa |
+|---|---|
+| P1 | I2, D1, D2, D3, D8 |
+| P2 | D4, D5, D6 |
+| P3 | I1, I4, D7, D9 |
+
+**Checkpoint:** `prepare` roda em 3 participantes; contrato de dados congelado.
+
+### Dia 2 — Modelo
+
+| Pessoa | Tarefa |
+|---|---|
+| P1 | D10, M7, R1 |
+| P2 | M1, M2, M3, M4, M5 |
+| P3 | I3, M6, R5, C5 |
+
+**Checkpoint:** modelo treina e salva; features congeladas.
+
+### Dia 3 — Recomendador e CLI
+
+| Pessoa | Tarefa |
+|---|---|
+| P1 | R2, R3, R4 |
+| P2 | R7 e revisão |
+| P3 | R6, C3, C4, C6 |
+
+**Checkpoint:** `demo --subject X` roda ponta a ponta.
+
+### Dia 4 — Fechamento
+
+| Pessoa | Tarefa |
+|---|---|
+| P1 | Sensibilidade e revisão |
+| P2 | Avaliação final e limitações |
+| P3 | C7, A1, A2, A3 |
+
+**Checkpoint:** código reproduzível + apresentação ensaiada.
+
+### Rotina diária
+
+- 15 min de alinhamento no início.
+- 15 min de integração no fim.
+- Congelar interfaces no fim do Dia 1.
+- Congelar features no fim do Dia 2.
+- Congelar escopo no fim do Dia 3; Dia 4 é correção e documentação.
+
+---
+
+## 10. Trabalho simultâneo e fluxo de colaboração
+
+### 10.1 Princípio
+
+Contrato primeiro, integração diária. A `main` deve permanecer executável. Ninguém espera o outro terminar: cada frente avança com sample, fixture ou stub e integra no fim do dia.
+
+### 10.2 Repositório e branches
+
+- Usar repositório privado no GitHub/GitLab ou bare repo no servidor.
+- Cada pessoa tem seu próprio clone; nunca compartilhar o mesmo diretório de trabalho.
+- Branches curtas: `feat/data`, `feat/model`, `feat/cli`, `fix/<tema>`.
+- Rebase na `main` antes do PR; PR pequeno; um revisor; squash merge.
+- Merge pelo menos uma vez por dia; não fazer force-push na `main`.
+- Mensagens de commit por área: `data:`, `model:`, `recommend:`, `cli:`, `docs:`.
+
+### 10.3 Donos dos arquivos
+
+| Área | Dono | Arquivos |
+|---|---|---|
+| Dados/CGM/estáticas/splits + candidatos | P1 | `data/load.py`, `data/cgm.py`, `data/static.py`, `data/splits.py`, `pipelines/prepare.py`, `recommend/meal.py`, `config.py`, `pyproject.toml`, `requirements.txt` |
+| Refeições/features/modelo | P2 | `data/meals.py`, `features/meal.py`, `models/meal.py`, `models/metrics.py`, `pipelines/train_meal.py` |
+| Atividade/segurança/CLI/docs/testes | P3 | `data/activity.py`, `recommend/safety.py`, `pipelines/recommend.py`, `cli.py`, `__main__.py`, `README.md`, `tests/test_smoke.py`, `examples/` |
+
+Arquivos compartilhados:
+
+- `README.md`: P3 escreve; P1/P2 enviam seções ou comentários no PR.
+- `config.py`: P1 cria cedo; mudanças passam por P1.
+- `requirements.txt`: P1 mantém; P2/P3 pedem adições.
+- `__init__.py`: P3.
+
+### 10.4 Paralelismo sem bloqueio
+
+- P1 entrega até o meio do Dia 1 um sample de 3 participantes em `artifacts/sample/`.
+- P2 começa com refeições, iAUC e features usando CSV bruto ou sample; troca pela saída oficial do P1 depois.
+- P3 começa com `fixture_plan.json` ou modelo dummy; monta CLI, recomendador e segurança; troca pelo modelo real no Dia 3.
+- Congelar assinaturas de funções e colunas no fim do Dia 1. Mudou algo? Avisar no chat e atualizar o contrato antes do merge.
+
+### 10.5 Revisão e merge
+
+Antes do PR:
+
+- [ ] Branch atualizada com a `main`.
+- [ ] Testes passam.
+- [ ] Sem caminho absoluto fixo.
+- [ ] Sem dados brutos, modelos ou artefatos grandes.
+- [ ] Sem features proibidas: CGM pós-refeição, atividade pós-refeição, `subject`, imagem.
+- [ ] Interface não mudou sem aviso.
+- [ ] README atualizado, se necessário.
+
+O revisor verifica:
+
+- [ ] O código roda.
+- [ ] Não há vazamento de dados.
+- [ ] O contrato de dados foi respeitado.
+- [ ] A mudança é pequena e isolada.
+- [ ] O PR explica o que mudou e como testar.
+
+Regra dos 30 minutos: travou, pediu ajuda; não conseguiu, usa stub/fixture ou reatribui. Não abrir frente nova para “aproveitar o tempo”.
+
+### 10.6 Servidor e artefatos
+
+- Dados brutos ficam fora do repositório, em um caminho único no servidor.
+- Para experimentos, cada pessoa usa seu próprio clone e `artifacts/<usuario>/`.
+- Para o treino oficial, usar `runs/<sha>` e `artifacts/<sha>`; ver 10.7.
+- Nunca duas pessoas escrevem no mesmo `artifacts/` ao mesmo tempo.
+- Para experimentos iniciais: `artifacts/sample/` (P1), `artifacts/models/` (P2), `artifacts/final/` (P3).
+- `.gitignore`: `.venv/`, `artifacts/`, dados brutos, `__pycache__/`.
+- Desenvolvimento: cada pessoa usa seu próprio venv. Servidor: `/srv/cgmacros/venv`.
+- Commitar `examples/*.json` e `metrics/*.json`; não commitar dados brutos nem modelos binários.
+
+### 10.7 Layout de execução por commit
+
+O projeto no servidor é a raiz operacional; o clone do GitHub é uma pasta dentro dela. O treino não roda no clone principal.
+
+```text
+/srv/cgmacros/
+  repo/                  # clone do GitHub; só fetch/worktree
+  data/CGMacros/         # dados brutos, somente leitura
+  runs/<sha>/            # código congelado do commit
+  artifacts/<sha>/       # resultados daquele commit
+  artifacts/current -> <sha>/
+  venv/                  # ambiente do treino oficial
+  logs/<sha>.log
+  train.lock             # evita treinos oficiais concorrentes
+```
+
+| Caminho | Contém | Não contém |
+|---|---|---|
+| `repo/` | Clone Git, código, `.git` | Dados, artefatos de treino |
+| `runs/<sha>/` | Código do commit, testes, README, config | Dados, modelos, venv |
+| `artifacts/<sha>/` | `processed/`, `models/`, `metrics/`, `examples/`, `run_metadata.json` | Código-fonte |
+| `data/` | Dados brutos e checksums | Código, artefatos |
+| `venv/` | Pacotes Python | Código, dados |
+| `artifacts/current` | Symlink para o artefato validado | Cópia física |
+
+Fluxo resumido:
+
+```bash
+cd /srv/cgmacros/repo
+git fetch origin
+SHA=$(git rev-parse --short origin/main)
+
+git worktree add --detach /srv/cgmacros/runs/$SHA $SHA
+cd /srv/cgmacros/runs/$SHA
+
+flock -n /srv/cgmacros/train.lock bash -c "
+  /srv/cgmacros/venv/bin/python -m cgmacros prepare \
+    --data-root /srv/cgmacros/data/CGMacros \
+    --out /srv/cgmacros/artifacts/$SHA &&
+  /srv/cgmacros/venv/bin/python -m cgmacros train-meal \
+    --artifacts /srv/cgmacros/artifacts/$SHA
+"
+
+# após validar as métricas
+ln -sfn /srv/cgmacros/artifacts/$SHA /srv/cgmacros/artifacts/current
+```
+
+Regras:
+
+- `runs/<sha>` é o código congelado; `artifacts/<sha>` é o resultado.
+- O treino nunca faz `git pull` no diretório em execução.
+- O modelo novo só é promovido trocando o symlink `current` após validação.
+- Para reproduzir um resultado, usar o mesmo `<sha>` e o mesmo checksum dos dados.
+
+---
+
+## 11. Comandos
+
+### Setup
+
+```bash
+sudo apt update
+sudo apt install -y python3.11 python3.11-venv
+
+python3.11 -m venv .venv
+source .venv/bin/activate
+pip install --upgrade pip
+pip install -e .
+```
+
+### Pipeline
+
+```bash
+python -m cgmacros prepare \
+  --data-root /caminho/para/CGMacros \
+  --out artifacts
+
+python -m cgmacros train-meal \
+  --artifacts artifacts
+
+python -m cgmacros demo \
+  --subject 12 \
+  --artifacts artifacts
+
+python -m cgmacros demo \
+  --subject 12 \
+  --artifacts artifacts \
+  --json
+```
+
+### Testes
+
+```bash
+pytest -q
+python -m compileall src
+```
+
+---
+
+## 12. Dependências
+
+```text
+pandas>=2.0
+numpy>=1.24
+scikit-learn>=1.3
+xgboost>=2.0
+pyarrow>=14
+joblib>=1.3
+matplotlib>=3.7
+pytest>=7
+```
+
+Opcional:
+
+```text
+shap>=0.44
+seaborn>=0.13
+```
+
+Não instalar PyTorch ou TensorFlow.
+
+---
+
+## 13. README — estrutura mínima
+
+```text
+# CGMacros Meal Recommender
+
+## Problema
+## Dados
+## Instalação
+## Uso
+## Modelo
+## Resultados
+## Limitações
+## Ética e segurança
+```
+
+O README deve conter:
+
+- [ ] Escopo e não escopo.
+- [ ] Comandos de instalação.
+- [ ] Comandos de execução.
+- [ ] Exemplo de saída.
+- [ ] Métricas do modelo.
+- [ ] Comparação com baselines.
+- [ ] Limitações:
+  - refeições auto-relatadas;
+  - macros estimados;
+  - sem alimentos específicos;
+  - sem causalidade;
+  - sem medicação;
+  - atividade apenas como contexto;
+  - 45 participantes.
+- [ ] Disclaimer médico.
+
+---
+
+## 14. Riscos e cortes
+
+| Risco | Probabilidade | Impacto | Mitigação |
+|---|---|---|---|
+| Dados demoram | Média | Alto | Processar 3 participantes primeiro; rodar todos no fim |
+| Modelo fraco | Média | Médio | Baselines e recomendações baseadas em regras |
+| Recomendação fora do suporte | Média | Alto | Filtrar por p05–p95 |
+| Hipoglicemia | Baixa | Alto | Regras de segurança e disclaimer |
+| Falta de tempo | Alta | Alto | Cortar itens da lista abaixo |
+| Integração quebra | Média | Médio | Contrato de dados e CLI simples |
+| Vazamento de dados | Baixa | Alto | Teste de features e splits |
+
+### Ordem de corte
+
+1. SHAP.
+2. Incerteza por ensemble.
+3. Sensibilidade Libre.
+4. Análise de erros detalhada.
+5. Importância de features.
+6. RandomForest/ablação extra.
+7. README expandido.
+
+Não cortar:
+
+- validação por participante;
+- segurança;
+- QC;
+- baselines;
+- limitações;
+- teste smoke.
+
+---
+
+## 15. Teste smoke
+
+O teste deve verificar:
+
+- [ ] Leitura de 2 participantes sem erro.
+- [ ] Presença de `subject` e `timestamp`.
+- [ ] iAUC não negativo.
+- [ ] Folds de treino e teste sem interseção.
+- [ ] Features proibidas ausentes.
+- [ ] Candidato isocalórico dentro de ±10%.
+- [ ] `demo` retorna 3 dias.
+- [ ] Cada dia tem 1–2 oportunidades.
+- [ ] JSON serializável.
+- [ ] Nenhum caminho absoluto fixo no código.
+
+---
+
+## 16. Apresentação do código
+
+Roteiro sugerido:
+
+1. **Problema e escopo** (30 s)
+   - 6 dias de histórico; 1–2 hábitos alimentares por dia; 3 dias.
+   - Atividade apenas como contexto.
+2. **Dados** (1 min)
+   - 45 participantes; 1.706 refeições; Dexcom primário.
+   - Limitações de QC.
+3. **Arquitetura** (1 min)
+   - `data → features → model → recommender → CLI`.
+4. **Modelo** (1 min)
+   - iAUC; GroupKFold; baselines; ablação de atividade.
+5. **Demo** (1–2 min)
+   - `prepare`, `train-meal`, `demo`.
+   - Mostrar JSON e plano de 3 dias.
+6. **Segurança e limitações** (1 min)
+   - isocalórico; sem causalidade; sem medicação; hipoglicemia.
+7. **O que faria com mais tempo** (30 s)
+   - validação prospectiva; alimentos específicos; atividade como recomendação.
+
+---
+
+## 17. Premissas
+
+- O enunciado permite focar em alimentação.
+- O README é parte da entrega.
+- Não há relatório separado.
+- Não há demo interativa.
+- A atividade é apenas contexto pré-refeição.
+- O plano de 3 dias é uma sequência de oportunidades de mudança, não um cardápio.
+- A carga de 3 dias é a soma dos iAUC previstos, não TIR.
+- A recomendação é associacional, não causal.
+- O modelo será validado por participante, não por refeição aleatória.
+- O time usa Git com branches curtas e integração diária.
+- Há um repositório privado no GitHub/GitLab ou um bare repo no servidor.
+- Cada pessoa tem seu próprio clone e seu próprio `artifacts/`.
+- Há uma janela diária de 15 min para alinhamento e integração.

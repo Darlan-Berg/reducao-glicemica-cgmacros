@@ -620,6 +620,7 @@ Para cada refeição típica:
 
 - [x] **I1** — Repositório Git inicializado na branch `feat/infra`; `.gitignore` criado para ignorar `CGMacros/`, `artifacts/`, ambientes, caches e modelos (2026-11-27).
 - [x] **I2** — `pyproject.toml`, `requirements.txt` e `.venv` criados; `pip install -e .`, import do pacote e `pip check` validados. O ambiente local usa Python 3.14.8 porque 3.11 não está instalado; `requires-python = ">=3.11"` preserva a compatibilidade prevista (2026-11-27).
+- [x] **I3** — `config.py` centraliza `seed=42`, `n_jobs=4`, `log_level=INFO`, variáveis `CGMACROS_*` e `configure_runtime()`; reprodutibilidade dos RNGs, override por ambiente e threads de BLAS validados (2026-11-27).
 
 ### 8.2 Camada de dados — 13 h
 

@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-MEAL_COLUMNS = [
+BASE_MEAL_COLUMNS = [
     "subject",
     "timestamp",
     "meal_type",
@@ -25,6 +25,16 @@ MEAL_COLUMNS = [
     "fiber_missing_flag",
     "macro_outlier_flag",
 ]
+TARGET_COLUMNS = [
+    "baseline_glucose",
+    "iauc_0_2h",
+    "peak",
+    "glucose_2h",
+    "time_to_peak",
+    "overlap_flag",
+    "coverage_flag",
+]
+MEAL_COLUMNS = BASE_MEAL_COLUMNS + TARGET_COLUMNS
 ADJUSTED_COLUMNS = {
     "calories": "adj_calories",
     "carbs": "adj_carbs",
@@ -48,6 +58,12 @@ MEAL_TYPE_MAP = {
     "snacks": "snack",
     "snack 1": "snack",
 }
+BASELINE_OFFSETS = (15, 10, 5)
+POST_OFFSETS = tuple(range(5, 121, 5))
+MIN_BASELINE_BINS = 2
+MIN_COVERAGE = 0.8
+GRID_MINUTES = 5
+OVERLAP_WINDOW_MINUTES = 120
 
 
 def normalize_meal_type(value: str) -> str:
@@ -81,6 +97,63 @@ def adjust_macros(meals: pd.DataFrame) -> pd.DataFrame:
     return result
 
 
+def add_targets(meals: pd.DataFrame, cgm: pd.DataFrame) -> pd.DataFrame:
+    result = meals.copy()
+    result["overlap_flag"] = np.int8(0)
+
+    for _, group in result.groupby("subject", sort=False):
+        ordered = group.sort_values("timestamp")
+        gap = ordered["timestamp"].diff().dt.total_seconds().div(60)
+        flagged = gap.shift(-1) <= OVERLAP_WINDOW_MINUTES
+        result.loc[ordered.index, "overlap_flag"] = flagged.fillna(False).astype("int8").to_numpy()
+
+    grids = {
+        subject: group.set_index("timestamp").sort_index()
+        for subject, group in cgm.groupby("subject")
+    }
+
+    for column in ("baseline_glucose", "iauc_0_2h", "peak", "glucose_2h", "time_to_peak"):
+        result[column] = np.nan
+    result["coverage_flag"] = np.int8(0)
+
+    for index, row in result.iterrows():
+        grid = grids.get(row["subject"])
+        if grid is None:
+            continue
+
+        start = row["timestamp"].floor("5min")
+        pre_times = [start - pd.Timedelta(minutes=minute) for minute in BASELINE_OFFSETS]
+        post_times = [start + pd.Timedelta(minutes=minute) for minute in POST_OFFSETS]
+
+        pre_mask = grid["cgm_mask"].reindex(pre_times).to_numpy()
+        post_mask = grid["cgm_mask"].reindex(post_times).to_numpy()
+        pre_values = grid["dexcom"].reindex(pre_times).to_numpy(dtype=float)
+        post_values = grid["dexcom"].reindex(post_times).to_numpy(dtype=float)
+
+        coverage = float((post_mask == 1).mean())
+        result.at[index, "coverage_flag"] = np.int8(coverage >= MIN_COVERAGE)
+
+        if (pre_mask == 1).sum() < MIN_BASELINE_BINS:
+            continue
+        if coverage < MIN_COVERAGE or not np.isfinite(post_values).all():
+            continue
+
+        baseline = float(np.nanmean(pre_values[pre_mask == 1]))
+        if not np.isfinite(baseline):
+            continue
+
+        increments = np.maximum(post_values - baseline, 0.0)
+        peak_index = int(np.argmax(post_values))
+
+        result.at[index, "baseline_glucose"] = baseline
+        result.at[index, "iauc_0_2h"] = float(increments.sum() * GRID_MINUTES)
+        result.at[index, "peak"] = float(post_values[peak_index] - baseline)
+        result.at[index, "glucose_2h"] = float(post_values[-1])
+        result.at[index, "time_to_peak"] = float(POST_OFFSETS[peak_index])
+
+    return result.loc[:, MEAL_COLUMNS]
+
+
 def extract_meals(frame: pd.DataFrame) -> pd.DataFrame:
     required = {"subject", "timestamp", "meal_type", "calories", "carbs", "protein", "fat", "fiber"}
     missing = required.difference(frame.columns)
@@ -100,26 +173,34 @@ def extract_meals(frame: pd.DataFrame) -> pd.DataFrame:
         meals["amount_consumed"] = np.nan
 
     meals = adjust_macros(meals)
-    result = meals.loc[:, MEAL_COLUMNS].copy()
+    result = meals.loc[:, BASE_MEAL_COLUMNS].copy()
     result["meal_type"] = pd.Categorical(result["meal_type"], categories=MEAL_TYPE_CATEGORIES)
     return result.reset_index(drop=True)
 
 
-def build_meals(participants: dict[str, pd.DataFrame]) -> pd.DataFrame:
+def build_meals(
+    participants: dict[str, pd.DataFrame],
+    cgm: pd.DataFrame | None = None,
+) -> pd.DataFrame:
     frames = [extract_meals(frame) for frame in participants.values()]
     if not frames:
         raise ValueError("nenhum participante fornecido")
 
     result = pd.concat(frames, ignore_index=True)
-    return (
+    result = (
         result.assign(_subject_num=result["subject"].astype(int))
         .sort_values(["_subject_num", "timestamp"], ignore_index=True)
         .drop(columns="_subject_num")
         .reset_index(drop=True)
     )
 
+    if cgm is not None:
+        result = add_targets(result, cgm)
 
-def load_meals(data_root: str | Path) -> pd.DataFrame:
+    return result
+
+
+def load_meals(data_root: str | Path, cgm: pd.DataFrame | None = None) -> pd.DataFrame:
     from .load import load_participants
 
-    return build_meals(load_participants(data_root))
+    return build_meals(load_participants(data_root), cgm=cgm)

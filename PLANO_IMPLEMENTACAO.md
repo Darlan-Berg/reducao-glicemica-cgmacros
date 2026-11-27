@@ -646,6 +646,7 @@ Para cada refeição típica:
 - [x] **D3** — `data/static.py` limpa `bio.csv`, converte sexo/HbA1c, calcula HOMA-IR e deriva status; 45 participantes validados com 15 saudáveis, 16 pré-diabetes e 14 T2D (2026-11-27).
 - [x] **D4** — `data/meals.py` extrai e normaliza 1.706 refeições para breakfast/lunch/dinner/snack, incluindo `Snacks` e `snack 1`; coluna `amount_consumed` padronizada mesmo nos arquivos ausentes (2026-11-27).
 - [x] **D5** — Macros ajustados por `amount_consumed / 100`, com flag de ausência, `fiber_missing_flag` e `macro_outlier_flag` pelos ranges do dicionário; 64 ausências, 587 fibras ausentes/zero e 45 calorias não positivas detectadas (2026-11-27).
+- [x] **D6** — `data/meals.py` calcula baseline, iAUC positivo 0–2 h, pico, glicemia 2 h, tempo até o pico e flags de sobreposição/cobertura; 1.645 alvos válidos, 14,7% de sobreposição e 96,8% de cobertura mínima (2026-11-27).
 
 ### 8.3 Modelo de refeição — 11 h
 

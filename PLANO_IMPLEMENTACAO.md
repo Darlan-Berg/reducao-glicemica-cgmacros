@@ -251,6 +251,7 @@ artifacts/
     meal_predictions.csv
     ablation.json
     feature_importance.json
+    error_analysis.json
   examples/
     subject_12.json
 ```
@@ -677,6 +678,7 @@ Para cada refeição típica:
 - [x] **M4** — ablação com/sem atividade prévia registrada em `ablation.json`; MAE 2028,7 com atividade e 2012,4 sem atividade, com variante sem atividade selecionada em caso de piora ou empate e modelo/features atualizados (2026-11-27).
 - [x] **M5** — `models/artifacts.py` salva e recarrega `meal.joblib` + `meal_features.json` com validação de features/transformação e `predict_with_bundle()` aplicando a inversão correta; bundle final com 30 features (sem atividade) e round-trip coberto por teste automatizado (2026-11-27).
 - [x] **M6** — `models/explain.py` extrai importância `gain` do XGBoost final e `pipelines/report.py` salva `feature_importance.json` ordenado; maiores contribuições: `diabetes_status_t2d` (21,0%), `meal_type_breakfast` (19,4%) e `fasting_glucose` (5,9%) (2026-11-27).
+- [x] **M7** — `pipelines/report.py` salva `error_analysis.json` com MAE médio por participante, viés e MAE linha a linha por status, tipo de refeição e combinação; maior erro em T2D (2531,1) e café da manhã (2530,0) (2026-11-27).
 
 ### 8.4 Recomendador — 10 h
 

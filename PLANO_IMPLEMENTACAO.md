@@ -670,6 +670,7 @@ Para cada refeição típica:
 **Progresso**
 
 - [x] **M1** — `features/meal.py` monta 37 features para 1.211 refeições elegíveis (alvo válido sem sobreposição) de 44 participantes, sem `subject`, timestamp, alvos, CGM pós-refeição ou atividade pós-refeição na matriz (2026-11-27).
+- [x] **M2** — `models/baselines.py` avalia média por participante, linear de carboidratos e Ridge com CGM pré-refeição + carboidratos nos folds D8; MAE por participante em 44 participantes, com melhor baseline de 2487,8 mg/dL·min (2026-11-27).
 
 ### 8.4 Recomendador — 10 h
 

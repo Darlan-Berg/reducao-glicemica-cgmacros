@@ -298,6 +298,7 @@ No servidor, o treino oficial grava em `artifacts/<sha>/` e `artifacts/current` 
 | `fat` | float | Gordura informada |
 | `fiber` | float | Fibra informada |
 | `amount_consumed` | float | Percentual consumido |
+| `amount_consumed_missing_flag` | int | `amount_consumed` ausente; assumido 100% |
 | `adj_calories` | float | Calorias ajustadas por `amount_consumed` |
 | `adj_carbs` | float | Carboidratos ajustados |
 | `adj_protein` | float | Proteína ajustada |
@@ -644,6 +645,7 @@ Para cada refeição típica:
 - [x] **D2** — `data/cgm.py` gera grade de 5 min com Dexcom primário, Libre separada, máscaras e interpolação apenas de lacunas de até 15 min; 141.302 bins em 45 participantes validados, com 89,1% de observações Dexcom (2026-11-27).
 - [x] **D3** — `data/static.py` limpa `bio.csv`, converte sexo/HbA1c, calcula HOMA-IR e deriva status; 45 participantes validados com 15 saudáveis, 16 pré-diabetes e 14 T2D (2026-11-27).
 - [x] **D4** — `data/meals.py` extrai e normaliza 1.706 refeições para breakfast/lunch/dinner/snack, incluindo `Snacks` e `snack 1`; coluna `amount_consumed` padronizada mesmo nos arquivos ausentes (2026-11-27).
+- [x] **D5** — Macros ajustados por `amount_consumed / 100`, com flag de ausência, `fiber_missing_flag` e `macro_outlier_flag` pelos ranges do dicionário; 64 ausências, 587 fibras ausentes/zero e 45 calorias não positivas detectadas (2026-11-27).
 
 ### 8.3 Modelo de refeição — 11 h
 

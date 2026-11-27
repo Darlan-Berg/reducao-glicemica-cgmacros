@@ -65,6 +65,20 @@ def _require_string_list(value: Any, path: str) -> None:
         raise ValueError(f"{path}: esperada lista de textos")
 
 
+def _require_time_window(value: Any, path: str) -> None:
+    _require_string(value, path)
+    match = TIME_WINDOW_PATTERN.match(value)
+    if not match:
+        raise ValueError(f"{path}: formato inválido")
+    start, end = value.split("-")
+    for part in (start, end):
+        hour, minute = (int(piece) for piece in part.split(":"))
+        if hour > 23 or minute > 59:
+            raise ValueError(f"{path}: horário inválido")
+    if start >= end:
+        raise ValueError(f"{path}: janela de horário inválida")
+
+
 def describe_changes(current: dict[str, Any], recommended: dict[str, Any], time_shift_min: int) -> list[str]:
     changes: list[str] = []
     current_carbs = float(current["carbs_g"])
@@ -73,8 +87,11 @@ def describe_changes(current: dict[str, Any], recommended: dict[str, Any], time_
         percent = round((current_carbs - recommended_carbs) / current_carbs * 100.0)
         changes.append(f"reduzir carboidratos em ~{percent}%")
     elif recommended_carbs > current_carbs + 0.5:
-        percent = round((recommended_carbs - current_carbs) / current_carbs * 100.0)
-        changes.append(f"aumentar carboidratos em ~{percent}%")
+        if current_carbs > 0:
+            percent = round((recommended_carbs - current_carbs) / current_carbs * 100.0)
+            changes.append(f"aumentar carboidratos em ~{percent}%")
+        else:
+            changes.append(f"aumentar carboidratos para ~{round(recommended_carbs)} g")
 
     fiber_delta = float(recommended["fiber_g"]) - float(current["fiber_g"])
     if fiber_delta >= 1.0:
@@ -115,33 +132,33 @@ def validate_subject_payload(payload: Any) -> None:
     except ValueError as error:
         raise ValueError("payload.generated_at: data inválida") from error
 
-    _require_keys(payload["model"], {"iauc_mae", "n_train", "n_features"}, "payload.model")
+    _require_keys(payload["model"], {"iauc_mae", "n_eval", "n_features"}, "payload.model")
     _require_number(payload["model"]["iauc_mae"], "payload.model.iauc_mae", 0.0)
-    _require_integer(payload["model"]["n_train"], "payload.model.n_train", 1)
+    _require_integer(payload["model"]["n_eval"], "payload.model.n_eval", 1)
     _require_integer(payload["model"]["n_features"], "payload.model.n_features", 1)
 
     if not isinstance(payload["days"], list):
         raise ValueError("payload.days: esperada lista")
-    if len(payload["days"]) > 3:
-        raise ValueError("payload.days: mais de 3 dias")
+    if len(payload["days"]) != 3:
+        raise ValueError("payload.days: esperados exatamente 3 dias")
     for day_index, day in enumerate(payload["days"]):
         day_path = f"payload.days[{day_index}]"
         _require_keys(day, {"day", "opportunities"}, day_path)
         _require_integer(day["day"], f"{day_path}.day", 1)
+        if day["day"] != day_index + 1:
+            raise ValueError(f"{day_path}.day: dias devem ser 1, 2 e 3")
         opportunities = day["opportunities"]
         if not isinstance(opportunities, list):
             raise ValueError(f"{day_path}.opportunities: esperada lista")
-        if len(opportunities) > 2:
-            raise ValueError(f"{day_path}.opportunities: mais de 2 oportunidades")
+        if not 1 <= len(opportunities) <= 2:
+            raise ValueError(f"{day_path}.opportunities: esperadas 1 ou 2 oportunidades")
         for opportunity_index, opportunity in enumerate(opportunities):
             path = f"{day_path}.opportunities[{opportunity_index}]"
             _require_keys(opportunity, OPPORTUNITY_KEYS, path)
             _require_string(opportunity["meal_type"], f"{path}.meal_type")
             if opportunity["meal_type"] not in MEAL_TYPE_CATEGORIES:
                 raise ValueError(f"{path}.meal_type: valor não suportado")
-            _require_string(opportunity["time_window"], f"{path}.time_window")
-            if not TIME_WINDOW_PATTERN.match(opportunity["time_window"]):
-                raise ValueError(f"{path}.time_window: formato inválido")
+            _require_time_window(opportunity["time_window"], f"{path}.time_window")
             for block_name in ("current", "recommended"):
                 block_path = f"{path}.{block_name}"
                 _require_keys(opportunity[block_name], MACRO_KEYS, block_path)
@@ -154,6 +171,12 @@ def validate_subject_payload(payload: Any) -> None:
                 "predicted_reduction",
             ):
                 _require_number(opportunity[key], f"{path}.{key}", 0.0)
+            reduction = (
+                opportunity["predicted_iauc_current"]
+                - opportunity["predicted_iauc_recommended"]
+            )
+            if abs(float(opportunity["predicted_reduction"]) - reduction) > 0.11:
+                raise ValueError(f"{path}.predicted_reduction: valor inconsistente")
             _require_string(opportunity["confidence"], f"{path}.confidence")
             if opportunity["confidence"] not in CONFIDENCE_LEVELS:
                 raise ValueError(f"{path}.confidence: valor não suportado")
@@ -180,7 +203,7 @@ def build_subject_payload(
         or datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
         "model": {
             "iauc_mae": round(float(summary["mae"]), 1),
-            "n_train": int(summary["n"]),
+            "n_eval": int(summary["n"]),
             "n_features": len(bundle.features),
         },
         "days": [
@@ -210,8 +233,8 @@ def build_subject_payload(
                             1,
                         ),
                         "predicted_reduction": round(
-                            float(item["baseline_prediction"])
-                            - float(item["candidate_prediction"]),
+                            round(float(item["baseline_prediction"]), 1)
+                            - round(float(item["candidate_prediction"]), 1),
                             1,
                         ),
                         "confidence": confidence_label(item["confidence"]),

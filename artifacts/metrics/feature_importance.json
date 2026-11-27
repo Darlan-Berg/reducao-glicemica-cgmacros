@@ -1,0 +1,185 @@
+{
+  "importance_type": "gain",
+  "rows": [
+    {
+      "rank": 1,
+      "feature": "diabetes_status_t2d",
+      "importance": 261763264.0,
+      "share": 0.20961186332298995
+    },
+    {
+      "rank": 2,
+      "feature": "meal_type_breakfast",
+      "importance": 242553648.0,
+      "share": 0.19422940154455215
+    },
+    {
+      "rank": 3,
+      "feature": "fasting_glucose",
+      "importance": 73393064.0,
+      "share": 0.05877087817801452
+    },
+    {
+      "rank": 4,
+      "feature": "fiber_carb_ratio",
+      "importance": 60934376.0,
+      "share": 0.04879434913290078
+    },
+    {
+      "rank": 5,
+      "feature": "hba1c",
+      "importance": 58398032.0,
+      "share": 0.046763323909024886
+    },
+    {
+      "rank": 6,
+      "feature": "meal_type_lunch",
+      "importance": 41409920.0,
+      "share": 0.03315977329521666
+    },
+    {
+      "rank": 7,
+      "feature": "sex_m",
+      "importance": 40813268.0,
+      "share": 0.032681992969726105
+    },
+    {
+      "rank": 8,
+      "feature": "adj_carbs",
+      "importance": 40712252.0,
+      "share": 0.03260110250533522
+    },
+    {
+      "rank": 9,
+      "feature": "protein_cal_ratio",
+      "importance": 30730136.0,
+      "share": 0.024607735129437005
+    },
+    {
+      "rank": 10,
+      "feature": "carb_ratio",
+      "importance": 29039412.0,
+      "share": 0.02325385604575894
+    },
+    {
+      "rank": 11,
+      "feature": "meal_type_dinner",
+      "importance": 28579094.0,
+      "share": 0.02288524773828799
+    },
+    {
+      "rank": 12,
+      "feature": "time_since_last_meal_min",
+      "importance": 27025974.0,
+      "share": 0.021641557649046888
+    },
+    {
+      "rank": 13,
+      "feature": "adj_fiber",
+      "importance": 26916946.0,
+      "share": 0.021554251424769445
+    },
+    {
+      "rank": 14,
+      "feature": "age",
+      "importance": 26197604.0,
+      "share": 0.020978224771210887
+    },
+    {
+      "rank": 15,
+      "feature": "hour_sin",
+      "importance": 25551532.0,
+      "share": 0.020460870450014726
+    },
+    {
+      "rank": 16,
+      "feature": "homa_ir",
+      "importance": 25457688.0,
+      "share": 0.020385723099691028
+    },
+    {
+      "rank": 17,
+      "feature": "insulin",
+      "importance": 24821554.0,
+      "share": 0.01987632681915295
+    },
+    {
+      "rank": 18,
+      "feature": "pre_cgm_max_15",
+      "importance": 24452360.0,
+      "share": 0.01958068777078111
+    },
+    {
+      "rank": 19,
+      "feature": "bmi",
+      "importance": 21766882.0,
+      "share": 0.017430240687828717
+    },
+    {
+      "rank": 20,
+      "feature": "hour_cos",
+      "importance": 19444484.0,
+      "share": 0.015570536752605838
+    },
+    {
+      "rank": 21,
+      "feature": "pre_cgm_min_15",
+      "importance": 17681490.0,
+      "share": 0.014158786105397942
+    },
+    {
+      "rank": 22,
+      "feature": "pre_cgm_slope_30",
+      "importance": 16028430.0,
+      "share": 0.012835067179029797
+    },
+    {
+      "rank": 23,
+      "feature": "pre_cgm_mean_15",
+      "importance": 15318396.0,
+      "share": 0.012266494081764796
+    },
+    {
+      "rank": 24,
+      "feature": "fat_cal_ratio",
+      "importance": 14373858.0,
+      "share": 0.011510137490186803
+    },
+    {
+      "rank": 25,
+      "feature": "adj_fat",
+      "importance": 11892782.0,
+      "share": 0.009523369158149384
+    },
+    {
+      "rank": 26,
+      "feature": "adj_protein",
+      "importance": 11726368.0,
+      "share": 0.009390110013646083
+    },
+    {
+      "rank": 27,
+      "feature": "adj_calories",
+      "importance": 11618006.0,
+      "share": 0.009303337101411133
+    },
+    {
+      "rank": 28,
+      "feature": "meal_type_snack",
+      "importance": 9715458.0,
+      "share": 0.007779835960542765
+    },
+    {
+      "rank": 29,
+      "feature": "diabetes_status_prediabetes",
+      "importance": 7999882.0,
+      "share": 0.006406056169837672
+    },
+    {
+      "rank": 30,
+      "feature": "diabetes_status_healthy",
+      "importance": 2483692.5,
+      "share": 0.0019888635436878387
+    }
+  ]
+}

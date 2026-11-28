@@ -42,7 +42,7 @@ Configurações de execução:
 
 ## Uso
 
-Neste ponto, instalação, configuração determinística e a CLI `prepare` estão disponíveis; as interfaces `train-meal` e `demo` entram em funcionamento com as tarefas seguintes do plano.
+Neste ponto, instalação, configuração determinística e as CLIs `prepare` e `train-meal` estão disponíveis; a interface `demo` entra em funcionamento com a tarefa seguinte do plano.
 
 ```python
 from cgmacros.pipelines.prepare import prepare

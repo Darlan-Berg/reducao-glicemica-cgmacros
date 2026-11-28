@@ -717,6 +717,7 @@ Para cada refeição típica:
 **Progresso**
 
 - [x] **C1** — `cli.py` e `__main__.py` expõem `python -m cgmacros prepare --data-root ... --out ...`, chamando `pipelines.prepare.prepare` com configuração determinística e tratamento de erros; saída e falha cobertas por testes (2026-11-27).
+- [x] **C2** — `python -m cgmacros train-meal --artifacts ...` executa ablação, salva modelo/métricas e gera relatórios de importância e erro, com saída e falha cobertas por testes (2026-11-27).
 
 ### 8.6 Apresentação — 2 h
 

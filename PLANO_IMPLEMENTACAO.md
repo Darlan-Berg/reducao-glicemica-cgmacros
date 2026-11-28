@@ -148,17 +148,17 @@ Um pacote Python instalável, com:
 
 ### 4.2 Definição de pronto
 
-- [ ] `python -m venv .venv && source .venv/bin/activate && pip install -e .` funciona.
-- [ ] `python -m cgmacros prepare --data-root ... --out artifacts` processa os 45 participantes.
-- [ ] `python -m cgmacros train-meal --artifacts artifacts` treina, avalia e salva o modelo.
-- [ ] `python -m cgmacros demo --subject 12 --artifacts artifacts` imprime um plano de 3 dias.
-- [ ] `examples/subject_12.json` é gerado.
-- [ ] `pytest -q` passa.
-- [ ] README explica instalação, uso, modelo, resultados e limitações.
-- [ ] Nenhum dado bruto ou artefato pesado está no Git.
-- [ ] Nenhuma feature usa informação posterior à refeição.
-- [ ] Nenhum split mistura participantes entre treino e teste.
-- [ ] A apresentação do código cabe em 5–8 min.
+- [x] `python -m venv .venv && source .venv/bin/activate && pip install -e .` funciona.
+- [x] `python -m cgmacros prepare --data-root ... --out artifacts` processa os 45 participantes.
+- [x] `python -m cgmacros train-meal --artifacts artifacts` treina, avalia e salva o modelo.
+- [x] `python -m cgmacros demo --subject 12 --artifacts artifacts` imprime um plano de 3 dias.
+- [x] `examples/subject_12.json` é gerado.
+- [x] `pytest -q` passa.
+- [x] README explica instalação, uso, modelo, resultados e limitações.
+- [x] Nenhum dado bruto ou artefato pesado está no Git.
+- [x] Nenhuma feature usa informação posterior à refeição.
+- [x] Nenhum split mistura participantes entre treino e teste.
+- [x] A apresentação do código cabe em 5–8 min.
 
 ---
 
@@ -196,10 +196,15 @@ cgmacros-recommender/
       meal.py
       metrics.py
 
-    recommend/
+    recommender/
       __init__.py
-      meal.py
+      candidates.py
+      evaluation.py
+      filters.py
+      output.py
+      ranking.py
       safety.py
+      typical.py
 
     pipelines/
       __init__.py
@@ -227,8 +232,11 @@ cgmacros-recommender/
 | `features/meal.py` | Montar a matriz de features por refeição |
 | `models/meal.py` | Treinar, avaliar e salvar o modelo |
 | `models/metrics.py` | MAE, RMSE, Spearman e métricas por participante |
-| `recommend/meal.py` | Gerar e ranquear candidatos isocalóricos |
-| `recommend/safety.py` | Regras de segurança e hipoglicemia |
+| `recommender/candidates.py` | Gerar candidatos isocalóricos |
+| `recommender/ranking.py` | Ranquear candidatos por redução preditiva e confiança |
+| `recommender/output.py` | Validar e formatar o payload final |
+| `recommender/evaluation.py` | Avaliar recomendações contra heurísticas |
+| `recommender/safety.py` | Regras de segurança e hipoglicemia |
 | `pipelines/*` | Orquestrar prepare, treino e recomendação |
 | `cli.py` | Interface de linha de comando |
 
@@ -561,9 +569,9 @@ Para cada refeição típica:
   "subject": "12",
   "generated_at": "2026-11-27T12:00:00",
   "model": {
-    "iauc_mae": 18.4,
-    "n_train": 1300,
-    "n_features": 32
+    "iauc_mae": 2012.4,
+    "n_eval": 1211,
+    "n_features": 30
   },
   "days": [
     {
@@ -722,7 +730,7 @@ Para cada refeição típica:
 - [x] **C4** — `python -m cgmacros demo --subject ... --artifacts ... --json` serializa o mesmo plano com `to_json_text`, revalida o schema após `from_json_text`, compara o objeto decodificado ao payload original e cobre round-trip, schema inválido e divergência (2026-11-27).
 - [x] **C5** — `tests/test_smoke.py` valida o entrypoint `python -m cgmacros --help` e o fluxo `prepare → train-meal → demo → demo --json` com payload schema-válido e sem extração frágil de stdout; suíte completa com 43 testes aprovados (2026-11-27).
 - [x] **C6** — `README.md` finalizado com comandos da CLI, trecho real do JSON, métricas do modelo e do recomendador, limitações atualizadas e disclaimers (2026-11-27).
-- [x] **C7** — revisão de higiene do repositório: ausência de dados brutos, Parquets/modelos binários e caminhos absolutos no código verificada; `tests/test_repo_hygiene.py` protege os caminhos fixos e a lista de features proibidas; suíte completa com 40 testes aprovados (2026-11-27).
+- [x] **C7** — revisão de higiene do repositório: `tests/test_repo_hygiene.py` agora protege caminhos fixos em `src`/`tests`, features proibidas, presença de dados brutos/binários no Git e disjunção de participantes nos folds; suíte completa com 45 testes aprovados (2026-11-27).
 
 ### 8.6 Apresentação — 2 h
 
@@ -805,9 +813,9 @@ Contrato primeiro, integração diária. A `main` deve permanecer executável. N
 
 | Área | Dono | Arquivos |
 |---|---|---|
-| Dados/CGM/estáticas/splits + candidatos | P1 | `data/load.py`, `data/cgm.py`, `data/static.py`, `data/splits.py`, `pipelines/prepare.py`, `recommend/meal.py`, `config.py`, `pyproject.toml`, `requirements.txt` |
+| Dados/CGM/estáticas/splits + candidatos | P1 | `data/load.py`, `data/cgm.py`, `data/static.py`, `data/splits.py`, `pipelines/prepare.py`, `recommender/candidates.py`, `config.py`, `pyproject.toml`, `requirements.txt` |
 | Refeições/features/modelo | P2 | `data/meals.py`, `features/meal.py`, `models/meal.py`, `models/metrics.py`, `pipelines/train_meal.py` |
-| Atividade/segurança/CLI/docs/testes | P3 | `data/activity.py`, `recommend/safety.py`, `pipelines/recommend.py`, `cli.py`, `__main__.py`, `README.md`, `tests/test_smoke.py`, `examples/` |
+| Atividade/segurança/CLI/docs/testes | P3 | `data/activity.py`, `recommender/safety.py`, `pipelines/recommend.py`, `cli.py`, `__main__.py`, `README.md`, `tests/test_smoke.py`, `examples/` |
 
 Arquivos compartilhados:
 

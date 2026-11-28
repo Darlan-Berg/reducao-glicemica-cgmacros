@@ -42,7 +42,7 @@ Configurações de execução:
 
 ## Uso
 
-Neste ponto, instalação, configuração determinística e as CLIs `prepare`, `train-meal` e `demo` estão disponíveis. A opção `--json` da `demo` entra em funcionamento com a tarefa seguinte do plano.
+Neste ponto, instalação, configuração determinística e as CLIs `prepare`, `train-meal` e `demo`, incluindo `demo --json`, estão disponíveis.
 
 ```python
 from cgmacros.pipelines.prepare import prepare

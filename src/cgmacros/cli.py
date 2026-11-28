@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from .config import configure_runtime
+from .models.json_utils import from_json_text, to_json_text
 from .pipelines.prepare import prepare
 from .pipelines.recommend import build_subject_plan
 from .pipelines.report import save_error_analysis, save_feature_importance
@@ -61,6 +62,11 @@ def build_parser() -> argparse.ArgumentParser:
         required=True,
         type=Path,
         help="Diretorio de artefatos",
+    )
+    demo_parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Imprimir o plano como JSON valido",
     )
 
     return parser
@@ -132,7 +138,16 @@ def main(argv: list[str] | None = None) -> int:
             print(f"erro: {error}", file=sys.stderr)
             return 1
 
-        print(format_plan(payload))
+        try:
+            if args.json:
+                text = to_json_text(payload)
+                from_json_text(text)
+                sys.stdout.write(text)
+            else:
+                print(format_plan(payload))
+        except ValueError as error:
+            print(f"erro: {error}", file=sys.stderr)
+            return 1
         return 0
 
     return 2

@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from cgmacros import cli
+from cgmacros.models.json_utils import from_json_text
 
 
 def test_prepare_command_runs_pipeline(capsys, monkeypatch, tmp_path: Path):
@@ -161,6 +162,27 @@ def test_demo_command_prints_three_day_plan(capsys, monkeypatch, tmp_path: Path)
     assert "reducao estimada 991.7" in output
     assert "seguranca: t2d_monitoring" in output
     assert output.strip().endswith(demo_payload()["disclaimer"])
+
+
+def test_demo_json_command_emits_strict_json(capsys, monkeypatch, tmp_path: Path):
+    monkeypatch.setattr(cli, "configure_runtime", lambda: None)
+    monkeypatch.setattr(cli, "build_subject_plan", lambda artifacts, subject: demo_payload())
+
+    code = cli.main(
+        [
+            "demo",
+            "--subject",
+            "12",
+            "--artifacts",
+            str(tmp_path / "artifacts"),
+            "--json",
+        ]
+    )
+
+    output = capsys.readouterr().out
+    assert code == 0
+    assert from_json_text(output) == demo_payload()
+    assert "Plano para participante" not in output
 
 
 def test_demo_command_reports_missing_plan(capsys, monkeypatch, tmp_path: Path):

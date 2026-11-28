@@ -41,8 +41,8 @@ def test_generate_candidates_respects_constraints():
     assert time_only.iloc[0]["changed_groups"] == 0
     assert time_only.iloc[0]["total_changes"] == 1
     assert (candidates["carbs_g"] >= 20.0).all()
-    assert (candidates["calorie_ratio"] >= 0.70).all()
-    assert (candidates["calorie_ratio"] - 1.0).abs().max() <= 0.15
+    assert (candidates["calorie_ratio"] >= 0.90).all()
+    assert (candidates["calorie_ratio"] - 1.0).abs().max() <= 0.10
     assert candidates["carbs_g"].between(50.0, 100.0).all()
     assert candidates["protein_g"].between(20.0, 50.0).all()
     assert candidates["fat_g"].between(10.0, 30.0).all()
@@ -81,12 +81,9 @@ def test_generate_candidates_returns_no_change_when_all_are_extreme():
     assert candidates.iloc[0]["change_type"] == "no_change"
 
 
-def test_generate_candidates_records_relaxed_tolerance():
-    candidates = generate_candidates(
-        typical_row(),
-        tolerance=-0.01,
-        relaxed_tolerance=0.15,
-    )
+def test_generate_candidates_respects_custom_tolerance():
+    candidates = generate_candidates(typical_row(), tolerance=0.05)
 
-    relaxed = candidates.loc[candidates["tolerance"].eq(0.15)]
-    assert not relaxed.empty
+    assert not candidates.empty
+    assert (candidates["tolerance"].eq(0.05)).all()
+    assert (candidates["calorie_ratio"] - 1.0).abs().max() <= 0.05

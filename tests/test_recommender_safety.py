@@ -15,6 +15,7 @@ def test_assess_candidate_safety_limits_aggressive_reduction_on_low_glucose():
 
     assert result["safe"] is False
     assert "low_pre_meal_glucose" in result["flags"]
+    assert result["prefer_fiber_protein"] is True
     assert any("fibra/proteína" in note for note in result["notes"])
 
 
@@ -23,8 +24,17 @@ def test_assess_candidate_safety_flags_high_tbr_and_t2d():
 
     assert result["safe"] is True
     assert "high_tbr_history" in result["flags"]
+    assert result["prefer_fiber_protein"] is True
     assert "t2d_monitoring" in result["flags"]
     assert "não alterar medicação" in result["notes"]
+
+
+def test_assess_candidate_safety_blocks_aggressive_reduction_on_high_tbr():
+    result = assess_candidate_safety(120.0, 6.0, "healthy", 80.0, 75.0, 1.0)
+
+    assert result["safe"] is False
+    assert result["carb_reduction_pct"] > 0.05
+    assert "high_tbr_history" in result["flags"]
 
 
 def test_history_tbr_pct_uses_only_observed_values_before_timestamp():

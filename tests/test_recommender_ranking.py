@@ -1,6 +1,12 @@
 import pandas as pd
 
-from cgmacros.recommender.ranking import RANK_COLUMNS, build_three_day_plan
+from cgmacros.recommender.ranking import (
+    FIBER_PROTEIN_PRIORITY_BONUS,
+    FIBER_PROTEIN_PRIORITY_PENALTY,
+    RANK_COLUMNS,
+    build_three_day_plan,
+    safety_priority_adjustment,
+)
 
 
 def ranked_frame() -> pd.DataFrame:
@@ -53,6 +59,14 @@ def ranked_frame() -> pd.DataFrame:
         ],
         columns=RANK_COLUMNS,
     )
+
+
+def test_safety_priority_favors_fiber_and_protein_over_carbs():
+    assert safety_priority_adjustment(True, "fiber+5g") == FIBER_PROTEIN_PRIORITY_BONUS
+    assert safety_priority_adjustment(True, "protein+5g") == FIBER_PROTEIN_PRIORITY_BONUS
+    assert safety_priority_adjustment(True, "carbs-20pct") == -FIBER_PROTEIN_PRIORITY_PENALTY
+    assert safety_priority_adjustment(True, "time-30min") == 0.0
+    assert safety_priority_adjustment(False, "carbs-20pct") == 0.0
 
 
 def test_build_three_day_plan_fills_days_and_limits_two_per_day():

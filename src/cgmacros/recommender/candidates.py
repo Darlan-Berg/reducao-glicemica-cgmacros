@@ -15,7 +15,7 @@ FAT_ADJUSTMENTS = (-5.0, 0.0, 5.0)
 TIME_SHIFTS = (-60, -30, 0)
 MAX_CHANGED_GROUPS = 2
 MIN_CARBS_G = 20.0
-MIN_CALORIE_RATIO = 0.70
+MIN_CALORIE_RATIO = 0.90
 OUTPUT_COLUMNS = [
     "candidate_id",
     "subject",
@@ -174,7 +174,6 @@ def _no_change(row: pd.Series, original_calories: float) -> dict[str, Any]:
 def generate_candidates(
     row: pd.Series,
     tolerance: float = 0.10,
-    relaxed_tolerance: float = 0.15,
     max_changed_groups: int = MAX_CHANGED_GROUPS,
 ) -> pd.DataFrame:
     missing = sorted(REQUIRED_COLUMNS.difference(row.index))
@@ -186,7 +185,6 @@ def generate_candidates(
         return pd.DataFrame([_no_change(row, original_calories)], columns=OUTPUT_COLUMNS)
 
     strict: list[dict[str, Any]] = []
-    relaxed: list[dict[str, Any]] = []
     combinations = itertools.product(
         CARB_REDUCTIONS,
         FIBER_ADDITIONS,
@@ -228,29 +226,23 @@ def generate_candidates(
             continue
 
         deviation = abs(calorie_ratio - 1.0)
-        if deviation <= tolerance:
-            bucket = strict
-            accepted_tolerance = tolerance
-        elif deviation <= relaxed_tolerance:
-            bucket = relaxed
-            accepted_tolerance = relaxed_tolerance
-        else:
+        if deviation > tolerance:
             continue
-        bucket.append(
+        strict.append(
             _candidate(
                 row,
-                len(strict) + len(relaxed),
+                len(strict),
                 reduction,
                 fiber_add,
                 protein_add,
                 fat_adjust,
                 time_shift,
                 original_calories,
-                accepted_tolerance,
+                tolerance,
             )
         )
 
-    selected = strict or relaxed
+    selected = strict
     if not selected:
         selected = [_no_change(row, original_calories)]
     return pd.DataFrame(selected, columns=OUTPUT_COLUMNS)

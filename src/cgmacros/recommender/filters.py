@@ -5,7 +5,7 @@ import pandas as pd
 MIN_SUPPORT = 3
 MIN_FALLBACK_SUPPORT = 1
 MIN_CARBS_G = 20.0
-MIN_CALORIE_RATIO = 0.70
+MIN_CALORIE_RATIO = 0.90
 MACRO_COLUMNS = ["carbs_g", "protein_g", "fat_g", "fiber_g"]
 
 

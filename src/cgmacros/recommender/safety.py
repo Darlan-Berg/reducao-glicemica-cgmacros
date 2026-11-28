@@ -8,6 +8,7 @@ HYPO_MGDL = 70.0
 LOW_MGDL = 90.0
 TBR_LIMIT_PCT = 4.0
 AGGRESSIVE_CARB_REDUCTION_PCT = 0.10
+TBR_CARB_REDUCTION_PCT = 0.05
 EXTREME_CARB_REDUCTION_PCT = 0.30
 EXTREME_CALORIE_RATIO = 0.80
 DISCLAIMER = "Estimativa associacional; não é prescrição médica."
@@ -49,6 +50,7 @@ def assess_candidate_safety(
     flags: list[str] = []
     notes: list[str] = [MEDICATION_NOTE]
     safe = True
+    prefer_fiber_protein = False
 
     pre_cgm = _finite_float(pre_cgm_mean_15)
     tbr = _finite_float(tbr_pct) or 0.0
@@ -66,6 +68,7 @@ def assess_candidate_safety(
             safe = False
     elif pre_cgm is not None and pre_cgm < LOW_MGDL:
         flags.append("low_pre_meal_glucose")
+        prefer_fiber_protein = True
         notes.append(
             "CGM pré-refeição 70–90 mg/dL: evitar redução agressiva; priorizar fibra/proteína"
         )
@@ -74,8 +77,9 @@ def assess_candidate_safety(
 
     if tbr > TBR_LIMIT_PCT:
         flags.append("high_tbr_history")
+        prefer_fiber_protein = True
         notes.append("histórico de TBR >4%: reduzir agressividade")
-        if reduction_pct > AGGRESSIVE_CARB_REDUCTION_PCT:
+        if reduction_pct > TBR_CARB_REDUCTION_PCT:
             safe = False
 
     if str(diabetes_status) == "t2d":
@@ -99,4 +103,5 @@ def assess_candidate_safety(
         "pre_cgm_mean_15": pre_cgm,
         "tbr_pct": tbr,
         "carb_reduction_pct": reduction_pct,
+        "prefer_fiber_protein": prefer_fiber_protein,
     }

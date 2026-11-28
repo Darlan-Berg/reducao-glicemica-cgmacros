@@ -61,7 +61,7 @@ MEAL_TYPE_MAP = {
     "snack 1": "snack",
 }
 BASELINE_OFFSETS = (15, 10, 5)
-POST_OFFSETS = tuple(range(5, 121, 5))
+POST_OFFSETS = tuple(range(0, 121, 5))
 MIN_BASELINE_BINS = 2
 MIN_COVERAGE = 0.8
 GRID_MINUTES = 5

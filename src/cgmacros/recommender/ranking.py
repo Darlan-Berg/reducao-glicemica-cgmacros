@@ -21,6 +21,8 @@ CHANGE_PENALTY_WEIGHT = 0.02
 CONFIDENCE_PENALTY_WEIGHT = 0.02
 CLOSE_SCORE_MARGIN = 0.02
 FALLBACK_CONFIDENCE_FACTOR = 0.75
+FIBER_PROTEIN_PRIORITY_BONUS = 0.03
+FIBER_PROTEIN_PRIORITY_PENALTY = 0.03
 PRE_CGM_COLUMNS = [
     "pre_cgm_mean_15",
     "pre_cgm_min_15",
@@ -193,6 +195,16 @@ def build_time_window(reference_timestamp: Any, time_shift_min: int) -> str:
     return f"{start:%H:%M}-{end:%H:%M}"
 
 
+def safety_priority_adjustment(prefer_fiber_protein: bool, change_type: str) -> float:
+    if not prefer_fiber_protein:
+        return 0.0
+    if "fiber" in change_type or "protein" in change_type:
+        return FIBER_PROTEIN_PRIORITY_BONUS
+    if "carbs" in change_type:
+        return -FIBER_PROTEIN_PRIORITY_PENALTY
+    return 0.0
+
+
 def rank_candidates(
     dataset: MealDataset,
     typical: pd.DataFrame,
@@ -309,6 +321,11 @@ def rank_candidates(
                 candidate_carbs_g=candidate["carbs_g"],
                 calorie_ratio=candidate["calorie_ratio"],
             )
+            priority = safety_priority_adjustment(
+                bool(safety["prefer_fiber_protein"]),
+                str(candidate["change_type"]),
+            )
+            score = float(delta_pct - penalty + priority)
             rows.append(
                 {
                     "subject": str(subject),
@@ -327,7 +344,7 @@ def rank_candidates(
                     "delta": float(delta),
                     "delta_pct": float(delta_pct),
                     "penalty": float(penalty),
-                    "score": float(delta_pct - penalty),
+                    "score": score,
                     "safe": bool(safety["safe"]),
                     "safety_flags": list(safety["flags"]),
                     "safety_notes": list(safety["notes"]),

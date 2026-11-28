@@ -3,7 +3,7 @@ import subprocess
 from pathlib import Path
 
 from cgmacros.data.splits import load_splits
-from cgmacros.features.meal import FEATURE_COLUMNS
+from cgmacros.features.meal import FEATURE_COLUMNS, FORBIDDEN_COLUMNS
 
 ROOT = Path(__file__).resolve().parents[1]
 FORBIDDEN_FEATURES = {
@@ -33,6 +33,23 @@ def test_no_fixed_paths_in_source_and_tests():
 
 def test_forbidden_features_are_absent_from_model_features():
     assert set(FEATURE_COLUMNS).isdisjoint(FORBIDDEN_FEATURES)
+
+
+def test_source_forbidden_columns_cover_full_data_contract():
+    expected = {
+        "subject",
+        "timestamp",
+        "image_path",
+        "dexcom",
+        "libre",
+        "cgm_source",
+        "cgm_mask",
+        "iauc_0_2h",
+        "overlap_flag",
+        "target_valid_flag",
+    }
+    assert expected <= FORBIDDEN_COLUMNS
+    assert set(FEATURE_COLUMNS).isdisjoint(FORBIDDEN_COLUMNS)
 
 
 def test_tracked_files_exclude_raw_data_and_binaries():

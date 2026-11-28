@@ -354,22 +354,22 @@ No servidor, o treino oficial grava em `artifacts/<sha>/` e `artifacts/current` 
 
 ### 6.6 Regras de preparação
 
-- [ ] Normalizar nomes de colunas: remover BOM, espaços e diferenças de caixa.
-- [ ] Remover coluna de índice quando existir.
-- [ ] Padronizar `Meal Type` para breakfast, lunch, dinner, snack.
-- [ ] Tratar `snack 1` e `Snacks` como snack.
-- [ ] Converter timestamps para `datetime`.
-- [ ] Ajustar macros por `amount_consumed / 100`.
-- [ ] Se `amount_consumed` estiver ausente, assumir 100% e marcar flag.
-- [ ] Sinalizar macros fora dos ranges do dicionário.
-- [ ] Sinalizar fibra zero/ausente; não imputar como zero automaticamente.
-- [ ] Usar Dexcom como primário.
-- [ ] Interpolar apenas lacunas curtas de CGM; não extrapolar.
-- [ ] Exigir cobertura mínima de 80% dos bins esperados em 0–2 h.
-- [ ] Excluir refeições com outra refeição em até 2 h no conjunto primário.
-- [ ] Excluir refeições sem baseline ou sem 2 h completas.
-- [ ] Criar folds por participante, sem misturar participantes.
-- [ ] Salvar versão dos dados e contagens de QC.
+- [x] Normalizar nomes de colunas: remover BOM, espaços e diferenças de caixa.
+- [x] Remover coluna de índice quando existir.
+- [x] Padronizar `Meal Type` para breakfast, lunch, dinner, snack.
+- [x] Tratar `snack 1` e `Snacks` como snack.
+- [x] Converter timestamps para `datetime`.
+- [x] Ajustar macros por `amount_consumed / 100`.
+- [x] Se `amount_consumed` estiver ausente, assumir 100% e marcar flag.
+- [x] Sinalizar macros fora dos ranges do dicionário.
+- [x] Sinalizar fibra zero/ausente; não imputar como zero automaticamente.
+- [x] Usar Dexcom como primário.
+- [x] Interpolar apenas lacunas curtas de CGM; não extrapolar.
+- [x] Exigir cobertura mínima de 80% dos bins esperados em 0–2 h.
+- [x] Excluir refeições com outra refeição em até 2 h no conjunto primário.
+- [x] Excluir refeições sem baseline ou sem 2 h completas.
+- [x] Criar folds por participante, sem misturar participantes.
+- [x] Salvar versão dos dados e contagens de QC.
 
 ---
 
@@ -514,7 +514,7 @@ Para cada refeição típica:
 \text{calorias} \approx 4 \cdot (\text{carbs} + \text{protein}) + 9 \cdot \text{fat}
 \]
 
-5. Manter candidatos com calorias dentro de ±10% da refeição original; se nenhum passar, relaxar para ±15%.
+5. Manter candidatos com calorias dentro de ±10% da refeição original, sem relaxamento.
 6. Manter macros dentro do intervalo [p05, p95] do participante ou da população.
 7. Limitar a no máximo 2 grupos de macros alterados por candidato.
 8. Descartar candidatos extremos:
@@ -546,15 +546,15 @@ Para cada refeição típica:
 
 ### 7.8 Segurança
 
-- [ ] CGM pré-refeição < 70 mg/dL: não recomendar redução de carboidrato.
-- [ ] CGM pré-refeição 70–90 mg/dL: evitar redução agressiva; priorizar fibra/proteína.
-- [ ] Histórico de TBR > 4%: sinalizar risco e reduzir a agressividade.
-- [ ] T2D: avisar que mudanças alimentares exigem acompanhamento.
-- [ ] Não ajustar medicação.
-- [ ] Não recomendar dietas extremas.
-- [ ] Não prometer perda de peso.
-- [ ] Não alegar causalidade.
-- [ ] Incluir disclaimer no CLI e no README.
+- [x] CGM pré-refeição < 70 mg/dL: não recomendar redução de carboidrato.
+- [x] CGM pré-refeição 70–90 mg/dL: evitar redução agressiva; priorizar fibra/proteína.
+- [x] Histórico de TBR > 4%: sinalizar risco e reduzir a agressividade.
+- [x] T2D: avisar que mudanças alimentares exigem acompanhamento.
+- [x] Não ajustar medicação.
+- [x] Não recomendar dietas extremas.
+- [x] Não prometer perda de peso.
+- [x] Não alegar causalidade.
+- [x] Incluir disclaimer no CLI e no README.
 
 ### 7.9 Incerteza
 
@@ -569,7 +569,7 @@ Para cada refeição típica:
   "subject": "12",
   "generated_at": "2026-11-27T12:00:00",
   "model": {
-    "iauc_mae": 2012.4,
+    "iauc_mae": 2010.5,
     "n_eval": 1211,
     "n_features": 30
   },
@@ -682,8 +682,8 @@ Para cada refeição típica:
 
 - [x] **M1** — `features/meal.py` monta 37 features para 1.211 refeições elegíveis (alvo válido sem sobreposição) de 44 participantes, sem `subject`, timestamp, alvos, CGM pós-refeição ou atividade pós-refeição na matriz; `time_since_last_meal_min` usa o histórico completo de refeições (2026-11-27).
 - [x] **M2** — `models/baselines.py` avalia média por participante, linear de carboidratos e Ridge com CGM pré-refeição + carboidratos nos folds D8; MAE por participante em 44 participantes persistido para os três baselines, com melhor baseline de 2487,8 mg/dL·min (2026-11-27).
-- [x] **M3** — `models/meal.py` treina XGBoost com os folds D8, escolhe a transformação por MAE (`identity` nesta execução) e salva modelo, features, métricas e previsões; MAE 2028,7 mg/dL·min com atividade e 2012,4 no artefato final após M4 (2026-11-27).
-- [x] **M4** — ablação com/sem atividade prévia registrada em `ablation.json`; MAE 2028,7 com atividade e 2012,4 sem atividade, com variante sem atividade selecionada em caso de piora ou empate e modelo/features atualizados (2026-11-27).
+- [x] **M3** — `models/meal.py` treina XGBoost com os folds D8, escolhe a transformação por MAE (`identity` nesta execução) e salva modelo, features, métricas e previsões; MAE 2022,7 mg/dL·min com atividade e 2010,5 no artefato final após M4 (2026-11-27).
+- [x] **M4** — ablação com/sem atividade prévia registrada em `ablation.json`; MAE 2022,7 com atividade e 2010,5 sem atividade, com variante sem atividade selecionada em caso de piora ou empate e modelo/features atualizados (2026-11-27).
 - [x] **M5** — `models/artifacts.py` salva e recarrega `meal.joblib` + `meal_features.json` com validação de features/transformação e `predict_with_bundle()` aplicando a inversão correta; bundle final com 30 features (sem atividade) e round-trip coberto por teste automatizado (2026-11-27).
 - [x] **M6** — `models/explain.py` extrai importância `gain` do XGBoost final e `pipelines/report.py` salva `feature_importance.json` ordenado; maiores contribuições: `diabetes_status_t2d` (21,0%), `meal_type_breakfast` (19,4%) e `fasting_glucose` (5,9%) (2026-11-27).
 - [x] **M7** — `pipelines/report.py` salva `error_analysis.json` com MAE médio por participante, viés e MAE linha a linha por status, tipo de refeição e combinação; maior erro em T2D (2531,1) e café da manhã (2530,0) (2026-11-27).
@@ -708,7 +708,7 @@ Para cada refeição típica:
 - [x] **R4** — `recommender/ranking.py` pontua candidatos com delta preditivo, penalidades e confiança reduzida em fallback, limita a uma modificação total por refeição, recomputa as janelas de CGM e o intervalo desde a última refeição no horário deslocado e monta plano rolante de 3 dias com 1–2 oportunidades/dia, evitando repetir tipo de refeição quando as pontuações são próximas; 434 candidatos elegíveis geraram planos completos para 36 participantes (2026-11-27).
 - [x] **R5** — `recommender/safety.py` bloqueia redução de carboidratos com CGM pré-refeição <70 mg/dL, limita reduções agressivas em 70–90 mg/dL ou TBR >4%, e registra acompanhamento para T2D; 1.052 candidatos seguros permaneceram, com flags `hypoglycemia_pre_meal`, `low_pre_meal_glucose` e `t2d_monitoring` (2026-11-27).
 - [x] **R6** — `recommender/output.py` serializa e valida o schema do JSON por participante, exigindo exatamente os dias 1–3 com 1–2 oportunidades por dia, janelas de horário válidas e redução preditiva consistente; `examples/subject_12.json` foi gerado com 3 dias completos (2 oportunidades por dia), notas de segurança e disclaimer (2026-11-27).
-- [x] **R7** — `recommender/evaluation.py` compara o recomendador com heurísticas em `artifacts/metrics/recommender_evaluation.json`, aplicando as mesmas regras de segurança e redução mínima de 5% a modelo e heurísticas e escolhendo a heurística pela maior redução preditiva média em grupos pareados; em 51 grupos pareados, redução preditiva média foi 1370,7 contra 872,9 da melhor heurística (`time_minus_30`), ganho de 497,8 mg/dL·min e 11,1 p.p., com limitação associativa explícita (2026-11-27).
+- [x] **R7** — `recommender/evaluation.py` compara o recomendador com heurísticas em `artifacts/metrics/recommender_evaluation.json`, aplicando as mesmas regras de segurança e redução mínima de 5% a modelo e heurísticas e escolhendo a heurística pela maior redução preditiva média em grupos pareados; em 46 grupos pareados, redução preditiva média foi 1400,9 contra 916,4 da melhor heurística (`time_minus_30`), ganho de 484,5 mg/dL·min e 11,8 p.p., com limitação associativa explícita (2026-11-27).
 
 ### 8.5 CLI, README e testes — 7 h
 
@@ -728,9 +728,11 @@ Para cada refeição típica:
 - [x] **C2** — `python -m cgmacros train-meal --artifacts ...` executa ablação, salva modelo/métricas e gera relatórios de importância e erro, com saída e falha cobertas por testes (2026-11-27).
 - [x] **C3** — `python -m cgmacros demo --subject ... --artifacts ...` monta o plano via `pipelines.recommend.build_subject_plan` e imprime os 3 dias com oportunidades, redução estimada, confiança, segurança e disclaimer; saída e falha cobertas por testes (2026-11-27).
 - [x] **C4** — `python -m cgmacros demo --subject ... --artifacts ... --json` serializa o mesmo plano com `to_json_text`, revalida o schema após `from_json_text`, compara o objeto decodificado ao payload original e cobre round-trip, schema inválido e divergência (2026-11-27).
-- [x] **C5** — `tests/test_smoke.py` valida o entrypoint `python -m cgmacros --help` e o fluxo `prepare → train-meal → demo → demo --json` com payload schema-válido e sem extração frágil de stdout; suíte completa com 43 testes aprovados (2026-11-27).
+- [x] **C5** — `tests/test_smoke.py` valida o entrypoint `python -m cgmacros --help`, o fluxo `prepare → train-meal → demo → demo --json`, leitura de 2 participantes e iAUC não negativo com payload schema-válido e sem extração frágil de stdout; suíte completa com 50 testes aprovados (2026-11-27).
 - [x] **C6** — `README.md` finalizado com comandos da CLI, trecho real do JSON, métricas do modelo e do recomendador, limitações atualizadas e disclaimers (2026-11-27).
-- [x] **C7** — revisão de higiene do repositório: `tests/test_repo_hygiene.py` agora protege caminhos fixos em `src`/`tests`, features proibidas, presença de dados brutos/binários no Git e disjunção de participantes nos folds; suíte completa com 45 testes aprovados (2026-11-27).
+- [x] **C7** — revisão de higiene do repositório: `tests/test_repo_hygiene.py` agora protege caminhos fixos em `src`/`tests`, lista completa de features proibidas, presença de dados brutos/binários no Git e disjunção de participantes nos folds; suíte completa com 50 testes aprovados (2026-11-27).
+- [x] **Ajuste A1** — janela de CGM/iAUC alinhada a 0–120 min com 25 bins; métricas, example, tabela do README e plano atualizados (MAE final 2010,5 mg/dL·min) (2026-11-27).
+- [x] **Ajuste A2** — segurança efetiva em 70–90 mg/dL e TBR >4%, candidatos isocalóricos estritamente dentro de ±10% e testes correspondentes; avaliação offline regenerada com 46 grupos pareados e ganho de 484,5 mg/dL·min sobre `time_minus_30` (2026-11-27).
 
 ### 8.6 Apresentação — 2 h
 
@@ -1004,13 +1006,13 @@ Não instalar PyTorch ou TensorFlow.
 
 O README deve conter:
 
-- [ ] Escopo e não escopo.
-- [ ] Comandos de instalação.
-- [ ] Comandos de execução.
-- [ ] Exemplo de saída.
-- [ ] Métricas do modelo.
-- [ ] Comparação com baselines.
-- [ ] Limitações:
+- [x] Escopo e não escopo.
+- [x] Comandos de instalação.
+- [x] Comandos de execução.
+- [x] Exemplo de saída.
+- [x] Métricas do modelo.
+- [x] Comparação com baselines.
+- [x] Limitações:
   - refeições auto-relatadas;
   - macros estimados;
   - sem alimentos específicos;
@@ -1018,7 +1020,7 @@ O README deve conter:
   - sem medicação;
   - atividade apenas como contexto;
   - 45 participantes.
-- [ ] Disclaimer médico.
+- [x] Disclaimer médico.
 
 ---
 
@@ -1059,16 +1061,16 @@ Não cortar:
 
 O teste deve verificar:
 
-- [ ] Leitura de 2 participantes sem erro.
-- [ ] Presença de `subject` e `timestamp`.
-- [ ] iAUC não negativo.
-- [ ] Folds de treino e teste sem interseção.
-- [ ] Features proibidas ausentes.
-- [ ] Candidato isocalórico dentro de ±10%.
-- [ ] `demo` retorna 3 dias.
-- [ ] Cada dia tem 1–2 oportunidades.
-- [ ] JSON serializável.
-- [ ] Nenhum caminho absoluto fixo no código.
+- [x] Leitura de 2 participantes sem erro.
+- [x] Presença de `subject` e `timestamp`.
+- [x] iAUC não negativo.
+- [x] Folds de treino e teste sem interseção.
+- [x] Features proibidas ausentes.
+- [x] Candidato isocalórico dentro de ±10%.
+- [x] `demo` retorna 3 dias.
+- [x] Cada dia tem 1–2 oportunidades.
+- [x] JSON serializável.
+- [x] Nenhum caminho absoluto fixo no código.
 
 ---
 

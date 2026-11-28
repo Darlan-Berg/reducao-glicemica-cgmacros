@@ -2,7 +2,7 @@
   "subject": "12",
   "generated_at": "2026-11-27T12:00:00Z",
   "model": {
-    "iauc_mae": 2012.4,
+    "iauc_mae": 2010.5,
     "n_eval": 1211,
     "n_features": 30
   },
@@ -30,9 +30,9 @@
           "changes": [
             "antecipar horário em 30 min"
           ],
-          "predicted_iauc_current": 4690.0,
-          "predicted_iauc_recommended": 3856.1,
-          "predicted_reduction": 833.9,
+          "predicted_iauc_current": 4729.2,
+          "predicted_iauc_recommended": 3693.4,
+          "predicted_reduction": 1035.8,
           "confidence": "high",
           "safety": {
             "flags": [
@@ -45,6 +45,46 @@
             ]
           }
         },
+        {
+          "meal_type": "breakfast",
+          "time_window": "08:52-09:52",
+          "current": {
+            "calories": 446.5,
+            "carbs_g": 66.0,
+            "protein_g": 22.0,
+            "fat_g": 10.5,
+            "fiber_g": 0.0
+          },
+          "recommended": {
+            "calories": 446.5,
+            "carbs_g": 66.0,
+            "protein_g": 22.0,
+            "fat_g": 10.5,
+            "fiber_g": 5.0
+          },
+          "changes": [
+            "aumentar fibra em ~5 g"
+          ],
+          "predicted_iauc_current": 7394.9,
+          "predicted_iauc_recommended": 6236.6,
+          "predicted_reduction": 1158.3,
+          "confidence": "high",
+          "safety": {
+            "flags": [
+              "t2d_monitoring"
+            ],
+            "notes": [
+              "não alterar medicação",
+              "mudanças alimentares exigem acompanhamento",
+              "não prometer perda de peso"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "day": 2,
+      "opportunities": [
         {
           "meal_type": "breakfast",
           "time_window": "08:52-09:52",
@@ -65,9 +105,9 @@
           "changes": [
             "aumentar proteína em ~10 g"
           ],
-          "predicted_iauc_current": 7548.4,
-          "predicted_iauc_recommended": 6027.7,
-          "predicted_reduction": 1520.7,
+          "predicted_iauc_current": 7394.9,
+          "predicted_iauc_recommended": 5992.3,
+          "predicted_reduction": 1402.6,
           "confidence": "high",
           "safety": {
             "flags": [
@@ -79,12 +119,7 @@
               "não prometer perda de peso"
             ]
           }
-        }
-      ]
-    },
-    {
-      "day": 2,
-      "opportunities": [
+        },
         {
           "meal_type": "lunch",
           "time_window": "14:12-15:12",
@@ -105,44 +140,9 @@
           "changes": [
             "reduzir carboidratos em ~20%"
           ],
-          "predicted_iauc_current": 4690.0,
-          "predicted_iauc_recommended": 3699.9,
-          "predicted_reduction": 990.1,
-          "confidence": "high",
-          "safety": {
-            "flags": [
-              "t2d_monitoring"
-            ],
-            "notes": [
-              "não alterar medicação",
-              "mudanças alimentares exigem acompanhamento",
-              "não prometer perda de peso"
-            ]
-          }
-        },
-        {
-          "meal_type": "breakfast",
-          "time_window": "08:52-09:52",
-          "current": {
-            "calories": 446.5,
-            "carbs_g": 66.0,
-            "protein_g": 22.0,
-            "fat_g": 10.5,
-            "fiber_g": 0.0
-          },
-          "recommended": {
-            "calories": 420.1,
-            "carbs_g": 59.4,
-            "protein_g": 22.0,
-            "fat_g": 10.5,
-            "fiber_g": 0.0
-          },
-          "changes": [
-            "reduzir carboidratos em ~10%"
-          ],
-          "predicted_iauc_current": 7548.4,
-          "predicted_iauc_recommended": 6236.2,
-          "predicted_reduction": 1312.2,
+          "predicted_iauc_current": 4729.2,
+          "predicted_iauc_recommended": 3925.2,
+          "predicted_reduction": 804.0,
           "confidence": "high",
           "safety": {
             "flags": [
@@ -171,18 +171,18 @@
             "fiber_g": 0.0
           },
           "recommended": {
-            "calories": 446.5,
+            "calories": 466.5,
             "carbs_g": 66.0,
-            "protein_g": 22.0,
+            "protein_g": 27.0,
             "fat_g": 10.5,
-            "fiber_g": 5.0
+            "fiber_g": 0.0
           },
           "changes": [
-            "aumentar fibra em ~5 g"
+            "aumentar proteína em ~5 g"
           ],
-          "predicted_iauc_current": 7548.4,
-          "predicted_iauc_recommended": 6561.4,
-          "predicted_reduction": 987.0,
+          "predicted_iauc_current": 7394.9,
+          "predicted_iauc_recommended": 6339.9,
+          "predicted_reduction": 1055.0,
           "confidence": "high",
           "safety": {
             "flags": [
@@ -215,9 +215,9 @@
           "changes": [
             "antecipar horário em 60 min"
           ],
-          "predicted_iauc_current": 4690.0,
-          "predicted_iauc_recommended": 4246.3,
-          "predicted_reduction": 443.7,
+          "predicted_iauc_current": 4729.2,
+          "predicted_iauc_recommended": 4269.6,
+          "predicted_reduction": 459.6,
           "confidence": "high",
           "safety": {
             "flags": [

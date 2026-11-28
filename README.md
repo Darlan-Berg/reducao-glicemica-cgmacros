@@ -86,7 +86,7 @@ Trecho de `examples/subject_12.json`:
   "subject": "12",
   "generated_at": "2026-11-27T12:00:00Z",
   "model": {
-    "iauc_mae": 2012.4,
+    "iauc_mae": 2010.5,
     "n_eval": 1211,
     "n_features": 30
   },
@@ -114,9 +114,9 @@ Trecho de `examples/subject_12.json`:
           "changes": [
             "antecipar horário em 30 min"
           ],
-          "predicted_iauc_current": 4690.0,
-          "predicted_iauc_recommended": 3856.1,
-          "predicted_reduction": 833.9,
+          "predicted_iauc_current": 4729.2,
+          "predicted_iauc_recommended": 3693.4,
+          "predicted_reduction": 1035.8,
           "confidence": "high",
           "safety": {
             "flags": [
@@ -140,18 +140,18 @@ Trecho de `examples/subject_12.json`:
             "fiber_g": 0.0
           },
           "recommended": {
-            "calories": 486.5,
+            "calories": 446.5,
             "carbs_g": 66.0,
-            "protein_g": 32.0,
+            "protein_g": 22.0,
             "fat_g": 10.5,
-            "fiber_g": 0.0
+            "fiber_g": 5.0
           },
           "changes": [
-            "aumentar proteína em ~10 g"
+            "aumentar fibra em ~5 g"
           ],
-          "predicted_iauc_current": 7548.4,
-          "predicted_iauc_recommended": 6027.7,
-          "predicted_reduction": 1520.7,
+          "predicted_iauc_current": 7394.9,
+          "predicted_iauc_recommended": 6236.6,
+          "predicted_reduction": 1158.3,
           "confidence": "high",
           "safety": {
             "flags": [
@@ -178,7 +178,7 @@ Trecho de `examples/subject_12.json`:
 - Features proibidas: CGM pós-refeição, atividade pós-refeição, refeições futuras, `subject`, caminho de imagem e qualquer informação posterior ao início da refeição.
 - Validação com `GroupKFold(n_splits=5)` por participante, sem misturar participantes entre treino e teste.
 - Baselines: média histórica por participante, regressão linear com carboidratos e Ridge com CGM pré-refeição mais carboidratos.
-- Ablação: a variante sem atividade prévia foi selecionada porque teve MAE menor (2012,4 contra 2028,7 mg/dL·min).
+- Ablação: a variante sem atividade prévia foi selecionada porque teve MAE menor (2010,5 contra 2022,7 mg/dL·min).
 - As maiores importâncias `gain` foram `diabetes_status_t2d`, `meal_type_breakfast` e `fasting_glucose`.
 
 ## Resultados
@@ -187,13 +187,13 @@ Métricas out-of-fold em 1.211 refeições elegíveis de 44 participantes:
 
 | Modelo | MAE | RMSE | Spearman |
 |---|---:|---:|---:|
-| Média por participante | 2540,8 | 3061,8 | — |
-| Carboidratos | 2488,5 | 3009,0 | 0,3522 |
-| CGM pré + carboidratos | 2487,8 | 3007,4 | 0,2122 |
-| XGBoost com atividade | 2028,7 | 2576,6 | 0,5902 |
-| XGBoost sem atividade | 2012,4 | 2569,6 | 0,5925 |
+| Média por participante | 2541,8 | 3062,8 | — |
+| Carboidratos | 2489,7 | 3010,0 | 0,3525 |
+| CGM pré + carboidratos | 2489,0 | 3008,4 | 0,2122 |
+| XGBoost com atividade | 2022,7 | 2577,2 | 0,5837 |
+| XGBoost sem atividade | 2010,5 | 2576,2 | 0,6010 |
 
-A avaliação offline do recomendador aplica as mesmas regras de segurança e redução mínima de 5% ao modelo e às heurísticas. Em 51 grupos pareados, a redução preditiva média foi 1370,7 mg/dL·min para o modelo contra 872,9 da melhor heurística (`time_minus_30`), ganho de 497,8 mg/dL·min e 11,1 p.p. Os números completos estão em `artifacts/metrics/meal.json`, `artifacts/metrics/ablation.json`, `artifacts/metrics/error_analysis.json` e `artifacts/metrics/recommender_evaluation.json`.
+A avaliação offline do recomendador aplica as mesmas regras de segurança e redução mínima de 5% ao modelo e às heurísticas. O modelo teve 107 grupos elegíveis, redução preditiva média de 1102,0 mg/dL·min e taxa segura de 100%. Em 46 grupos pareados, a redução preditiva média foi 1400,9 mg/dL·min para o modelo contra 916,4 da melhor heurística (`time_minus_30`), ganho de 484,5 mg/dL·min e 11,8 p.p. Os números completos estão em `artifacts/metrics/meal.json`, `artifacts/metrics/ablation.json`, `artifacts/metrics/error_analysis.json` e `artifacts/metrics/recommender_evaluation.json`.
 
 ## Limitações
 
@@ -207,7 +207,7 @@ A avaliação offline do recomendador aplica as mesmas regras de segurança e re
 - Fibra é zero ou ausente em aproximadamente 34% das refeições; o valor ausente não é imputado automaticamente como zero.
 - Dexcom e Libre apresentam discrepância mediana de −32,2 mg/dL; isso motivou o uso de Dexcom como sensor primário.
 - Fallbacks populacionais têm suporte menor e confiança reduzida em relação às refeições típicas do participante.
-- O erro é maior em T2D (2531,1) e café da manhã (2530,0).
+- O erro é maior em T2D (2545,7) e café da manhã (2527,9).
 
 ## Ética e segurança
 

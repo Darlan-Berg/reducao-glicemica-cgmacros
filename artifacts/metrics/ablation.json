@@ -1,25 +1,25 @@
 {
-  "mae_with_activity": 2028.745302188667,
-  "mae_without_activity": 2012.3634871669858,
-  "mae_improvement_with_activity": -16.381815021681177,
+  "mae_with_activity": 2022.7186409003668,
+  "mae_without_activity": 2010.4840681269316,
+  "mae_improvement_with_activity": -12.234572773435275,
   "selected": "without_activity",
   "with_activity": {
     "target_transform": "identity",
     "summary": {
-      "mae": 2028.745302188667,
-      "rmse": 2576.629045851747,
-      "spearman": 0.5901890602373608,
-      "mae_std": 786.0140750226826,
+      "mae": 2022.7186409003668,
+      "rmse": 2577.2023246069894,
+      "spearman": 0.5836873060463146,
+      "mae_std": 781.0191540088566,
       "n": 1211
     }
   },
   "without_activity": {
     "target_transform": "identity",
     "summary": {
-      "mae": 2012.3634871669858,
-      "rmse": 2569.646124741594,
-      "spearman": 0.5924980159657939,
-      "mae_std": 781.1257769501767,
+      "mae": 2010.4840681269316,
+      "rmse": 2576.1597109877325,
+      "spearman": 0.6010338181224337,
+      "mae_std": 822.2765827242858,
       "n": 1211
     }
   }

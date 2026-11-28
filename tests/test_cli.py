@@ -114,3 +114,63 @@ def test_train_meal_command_reports_training_error(
 
     assert code == 1
     assert capsys.readouterr().err.strip() == "erro: processed ausentes"
+
+
+def demo_payload() -> dict:
+    return {
+        "subject": "12",
+        "model": {"iauc_mae": 2012.4, "n_eval": 1211, "n_features": 30},
+        "days": [
+            {
+                "day": day,
+                "opportunities": [
+                    {
+                        "meal_type": "lunch",
+                        "time_window": "12:00-13:00",
+                        "changes": ["reduzir carboidratos em ~20%"],
+                        "predicted_reduction": 991.7,
+                        "confidence": "high",
+                        "safety": {"flags": ["t2d_monitoring"]},
+                    }
+                ],
+            }
+            for day in (1, 2, 3)
+        ],
+        "disclaimer": "estimativa associacional; nao e prescricao medica.",
+    }
+
+
+def test_demo_command_prints_three_day_plan(capsys, monkeypatch, tmp_path: Path):
+    calls: list[tuple[object, str]] = []
+
+    def fake_build(artifacts: object, subject: str) -> dict:
+        calls.append((artifacts, subject))
+        return demo_payload()
+
+    monkeypatch.setattr(cli, "configure_runtime", lambda: None)
+    monkeypatch.setattr(cli, "build_subject_plan", fake_build)
+
+    code = cli.main(["demo", "--subject", "12", "--artifacts", str(tmp_path / "artifacts")])
+
+    assert code == 0
+    assert calls == [(tmp_path / "artifacts", "12")]
+    output = capsys.readouterr().out
+    assert "Plano para participante 12" in output
+    assert all(f"Dia {day}" in output for day in (1, 2, 3))
+    assert "reduzir carboidratos em ~20%" in output
+    assert "reducao estimada 991.7" in output
+    assert "seguranca: t2d_monitoring" in output
+    assert output.strip().endswith(demo_payload()["disclaimer"])
+
+
+def test_demo_command_reports_missing_plan(capsys, monkeypatch, tmp_path: Path):
+    def fake_build(artifacts: object, subject: str) -> dict:
+        raise ValueError("sem plano para participante 99")
+
+    monkeypatch.setattr(cli, "configure_runtime", lambda: None)
+    monkeypatch.setattr(cli, "build_subject_plan", fake_build)
+
+    code = cli.main(["demo", "--subject", "99", "--artifacts", str(tmp_path / "artifacts")])
+
+    assert code == 1
+    assert capsys.readouterr().err.strip() == "erro: sem plano para participante 99"

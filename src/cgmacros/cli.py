@@ -3,9 +3,11 @@ from __future__ import annotations
 import argparse
 import sys
 from pathlib import Path
+from typing import Any
 
 from .config import configure_runtime
 from .pipelines.prepare import prepare
+from .pipelines.recommend import build_subject_plan
 from .pipelines.report import save_error_analysis, save_feature_importance
 from .pipelines.train_meal import run_ablation
 
@@ -45,7 +47,46 @@ def build_parser() -> argparse.ArgumentParser:
         help="Diretorio de artefatos",
     )
 
+    demo_parser = subparsers.add_parser(
+        "demo",
+        help="Imprimir um plano de 3 dias para um participante",
+    )
+    demo_parser.add_argument(
+        "--subject",
+        required=True,
+        help="Identificador do participante",
+    )
+    demo_parser.add_argument(
+        "--artifacts",
+        required=True,
+        type=Path,
+        help="Diretorio de artefatos",
+    )
+
     return parser
+
+
+def format_plan(payload: dict[str, Any]) -> str:
+    model = payload["model"]
+    lines = [
+        f"Plano para participante {payload['subject']}:",
+        f"modelo: MAE {model['iauc_mae']:.1f}, n_eval {model['n_eval']}, "
+        f"{model['n_features']} features",
+    ]
+    for day in payload["days"]:
+        lines.append(f"Dia {day['day']}")
+        for opportunity in day["opportunities"]:
+            changes = "; ".join(opportunity["changes"])
+            flags = opportunity["safety"]["flags"]
+            safety = f" | seguranca: {', '.join(flags)}" if flags else ""
+            lines.append(
+                f"  - {opportunity['meal_type']} {opportunity['time_window']} | "
+                f"{changes} | reducao estimada "
+                f"{opportunity['predicted_reduction']:.1f} | "
+                f"confianca {opportunity['confidence']}{safety}"
+            )
+    lines.append(str(payload["disclaimer"]))
+    return "\n".join(lines)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -82,6 +123,16 @@ def main(argv: list[str] | None = None) -> int:
             f"treino concluido: variante {selected}, MAE {mae:.1f}; "
             f"artefatos em {args.artifacts}"
         )
+        return 0
+
+    if args.command == "demo":
+        try:
+            payload = build_subject_plan(args.artifacts, args.subject)
+        except (FileNotFoundError, KeyError, ValueError, OSError) as error:
+            print(f"erro: {error}", file=sys.stderr)
+            return 1
+
+        print(format_plan(payload))
         return 0
 
     return 2

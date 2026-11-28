@@ -1,7 +1,7 @@
 {
   "mae_with_activity": 2022.7186409003668,
-  "mae_without_activity": 2010.4840681269316,
-  "mae_improvement_with_activity": -12.234572773435275,
+  "mae_without_activity": 2010.484758235154,
+  "mae_improvement_with_activity": -12.233882665212832,
   "selected": "without_activity",
   "with_activity": {
     "target_transform": "identity",
@@ -16,10 +16,10 @@
   "without_activity": {
     "target_transform": "identity",
     "summary": {
-      "mae": 2010.4840681269316,
-      "rmse": 2576.1597109877325,
+      "mae": 2010.484758235154,
+      "rmse": 2576.160179881799,
       "spearman": 0.6010338181224337,
-      "mae_std": 822.2765827242858,
+      "mae_std": 822.2761474420391,
       "n": 1211
     }
   }

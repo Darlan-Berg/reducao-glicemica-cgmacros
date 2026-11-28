@@ -10,7 +10,7 @@ Pergunta orientadora:
 
 **Escopo:** preparação de dados, modelo de refeição, recomendador de hábitos alimentares, CLI Python, README e teste smoke.
 
-**Fora do escopo:** recomendação de atividade física, previsão de TIR/TBR/TAR, alimentos específicos, receitas, cardápios fechados, índice/carga glicêmica, sódio, grupos alimentares, fotos de refeições, microbioma, ajuste de medicação, alegação causal, deep learning, demo interativa e relatório separado. Atividade é usada apenas como contexto pré-refeição.
+**Fora do escopo:** recomendação de atividade física, previsão de TIR/TBR/TAR, alimentos específicos, receitas, cardápios fechados, índice/carga glicêmica, sódio, grupos alimentares, fotos de refeições, microbioma, ajuste de medicação, alegação causal, deep learning e demo interativa. Atividade é usada apenas como contexto pré-refeição.
 
 ## Dados
 
@@ -19,7 +19,7 @@ Pergunta orientadora:
 - Dexcom é o sensor primário; Libre é usado apenas em análise de sensibilidade.
 - Grade temporal comum de 5 min; datas originais foram deslocadas em ±365–720 dias, então dia da semana e estação não são usados.
 - Alvo principal: iAUC positivo de 0–2 h acima da glicemia pré-refeição, em mg/dL·min.
-- Dados brutos ficam fora do Git, em um diretório próprio no servidor. Artefatos processados, modelos e métricas ficam em `artifacts/`.
+- Dados brutos ficam fora do Git. Os artefatos processados ficam em `artifacts/processed/`, os modelos em `artifacts/models/` e as métricas em `artifacts/metrics/`.
 
 ## Instalação
 
@@ -42,15 +42,7 @@ Configurações de execução:
 
 ## Uso
 
-Neste ponto, instalação, configuração determinística e as CLIs `prepare`, `train-meal` e `demo`, incluindo `demo --json`, estão disponíveis.
-
-```python
-from cgmacros.pipelines.prepare import prepare
-
-report = prepare("/caminho/para/CGMacros", "artifacts")
-```
-
-Os comandos abaixo descrevem o pipeline previsto via CLI:
+O pipeline completo é executado pela CLI:
 
 ```bash
 python -m cgmacros prepare \
@@ -70,6 +62,16 @@ python -m cgmacros demo \
   --json
 ```
 
+`prepare` salva os Parquets processados, `splits.json` e `qc.json`. `train-meal` executa a ablação, salva o bundle final e gera as métricas e análises de erro. `demo` imprime um resumo textual do plano; `--json` imprime o mesmo plano em JSON válido.
+
+A API de preparação também pode ser chamada diretamente:
+
+```python
+from cgmacros.pipelines.prepare import prepare
+
+report = prepare("/caminho/para/CGMacros", "artifacts")
+```
+
 Testes e verificação de sintaxe:
 
 ```bash
@@ -77,52 +79,88 @@ pytest -q
 python -m compileall src
 ```
 
-Exemplo de saída:
+Trecho de `examples/subject_12.json`:
 
 ```json
 {
   "subject": "12",
-  "generated_at": "2026-11-27T12:00:00",
+  "generated_at": "2026-11-27T12:00:00Z",
   "model": {
-    "iauc_mae": 18.4,
-    "n_train": 1300,
-    "n_features": 32
+    "iauc_mae": 2012.4,
+    "n_eval": 1211,
+    "n_features": 30
   },
   "days": [
     {
       "day": 1,
       "opportunities": [
         {
-          "meal_type": "dinner",
-          "time_window": "18:30-19:30",
+          "meal_type": "lunch",
+          "time_window": "13:42-14:42",
           "current": {
-            "calories": 700,
-            "carbs_g": 80,
-            "protein_g": 30,
-            "fat_g": 25,
-            "fiber_g": 4
+            "calories": 563.25,
+            "carbs_g": 59.5,
+            "protein_g": 38.0,
+            "fat_g": 19.25,
+            "fiber_g": 8.0
           },
           "recommended": {
-            "calories": 690,
-            "carbs_g": 60,
-            "protein_g": 38,
-            "fat_g": 25,
-            "fiber_g": 10
+            "calories": 563.25,
+            "carbs_g": 59.5,
+            "protein_g": 38.0,
+            "fat_g": 19.25,
+            "fiber_g": 8.0
           },
           "changes": [
-            "reduzir carboidratos em ~20%",
-            "aumentar fibra em 5-10 g",
-            "aumentar proteína em 5-8 g"
+            "antecipar horário em 30 min"
           ],
-          "predicted_iauc_current": 42.0,
-          "predicted_iauc_recommended": 31.0,
-          "predicted_reduction": 11.0,
-          "confidence": "medium",
+          "predicted_iauc_current": 4690.0,
+          "predicted_iauc_recommended": 3856.1,
+          "predicted_reduction": 833.9,
+          "confidence": "high",
           "safety": {
-            "flags": [],
+            "flags": [
+              "t2d_monitoring"
+            ],
             "notes": [
-              "recomendação condicional à atividade habitual",
-              "não alterar medicação"
+              "não alterar medicação",
+              "mudanças alimentares exigem acompanhamento",
+              "não prometer perda de peso"
+            ]
+          }
+        },
+        {
+          "meal_type": "breakfast",
+          "time_window": "08:52-09:52",
+          "current": {
+            "calories": 446.5,
+            "carbs_g": 66.0,
+            "protein_g": 22.0,
+            "fat_g": 10.5,
+            "fiber_g": 0.0
+          },
+          "recommended": {
+            "calories": 486.5,
+            "carbs_g": 66.0,
+            "protein_g": 32.0,
+            "fat_g": 10.5,
+            "fiber_g": 0.0
+          },
+          "changes": [
+            "aumentar proteína em ~10 g"
+          ],
+          "predicted_iauc_current": 7548.4,
+          "predicted_iauc_recommended": 6027.7,
+          "predicted_reduction": 1520.7,
+          "confidence": "high",
+          "safety": {
+            "flags": [
+              "t2d_monitoring"
+            ],
+            "notes": [
+              "não alterar medicação",
+              "mudanças alimentares exigem acompanhamento",
+              "não prometer perda de peso"
             ]
           }
         }
@@ -135,36 +173,41 @@ Exemplo de saída:
 
 ## Modelo
 
-- Regressão do iAUC por refeição com XGBoost e parâmetros fixos.
-- Features permitidas: CGM pré-refeição, macros ajustados, razões de macros, tipo de refeição, horário, atividade prévia e dados estáticos.
+- Regressão do iAUC por refeição com XGBoost e parâmetros fixos, transformação `identity` e 30 features no bundle final.
+- Features permitidas: CGM pré-refeição, macros ajustados, razões de macros, tipo de refeição, horário, dados estáticos e atividade prévia.
 - Features proibidas: CGM pós-refeição, atividade pós-refeição, refeições futuras, `subject`, caminho de imagem e qualquer informação posterior ao início da refeição.
-- Validação com `GroupKFold(n_splits=5)` por participante; os mesmos folds são usados para modelos e recomendador.
+- Validação com `GroupKFold(n_splits=5)` por participante, sem misturar participantes entre treino e teste.
 - Baselines: média histórica por participante, regressão linear com carboidratos e Ridge com CGM pré-refeição mais carboidratos.
-- Ablação: modelo com e sem atividade prévia. Se a atividade não melhorar, ela é removida e a decisão é documentada.
+- Ablação: a variante sem atividade prévia foi selecionada porque teve MAE menor (2012,4 contra 2028,7 mg/dL·min).
+- As maiores importâncias `gain` foram `diabetes_status_t2d`, `meal_type_breakfast` e `fasting_glucose`.
 
 ## Resultados
 
-Os resultados serão preenchidos após o treino oficial. As métricas ficarão em `artifacts/metrics/meal.json` e as previsões out-of-fold em `artifacts/metrics/meal_predictions.csv`.
+Métricas out-of-fold em 1.211 refeições elegíveis de 44 participantes:
 
 | Modelo | MAE | RMSE | Spearman |
 |---|---:|---:|---:|
-| Média por participante | — | — | — |
-| Carboidratos | — | — | — |
-| CGM pré + carboidratos | — | — | — |
-| XGBoost sem atividade | — | — | — |
-| XGBoost com atividade | — | — | — |
+| Média por participante | 2540,8 | 3061,8 | — |
+| Carboidratos | 2488,5 | 3009,0 | 0,3522 |
+| CGM pré + carboidratos | 2487,8 | 3007,4 | 0,2122 |
+| XGBoost com atividade | 2028,7 | 2576,6 | 0,5902 |
+| XGBoost sem atividade | 2012,4 | 2569,6 | 0,5925 |
+
+A avaliação offline do recomendador aplica as mesmas regras de segurança e redução mínima de 5% ao modelo e às heurísticas. Em 51 grupos pareados, a redução preditiva média foi 1370,7 mg/dL·min para o modelo contra 872,9 da melhor heurística (`time_minus_30`), ganho de 497,8 mg/dL·min e 11,1 p.p. Os números completos estão em `artifacts/metrics/meal.json`, `artifacts/metrics/ablation.json`, `artifacts/metrics/error_analysis.json` e `artifacts/metrics/recommender_evaluation.json`.
 
 ## Limitações
 
 - Refeições são auto-relatadas; macros são estimados.
 - O sistema não recomenda alimentos específicos, receitas ou cardápios.
-- As estimativas são associacionais e não causais.
+- As estimativas são associacionais e não causais; não há contrafactual intervencionista.
 - Não há recomendação nem ajuste de medicação.
-- Atividade é usada apenas como contexto pré-refeição.
+- Atividade é usada apenas como contexto pré-refeição e permanece do horário de referência quando o horário da refeição é deslocado.
 - A amostra tem apenas 45 participantes e 6 dias de histórico por participante.
-- Há sobreposição de refeições em 14,7% dos casos e essas refeições são excluídas do conjunto primário.
+- Há sobreposição de refeições em 25,6% dos casos; essas refeições são excluídas do conjunto primário.
 - Fibra é zero ou ausente em aproximadamente 34% das refeições; o valor ausente não é imputado automaticamente como zero.
 - Dexcom e Libre apresentam discrepância mediana de −32,2 mg/dL; isso motivou o uso de Dexcom como sensor primário.
+- Fallbacks populacionais têm suporte menor e confiança reduzida em relação às refeições típicas do participante.
+- O erro é maior em T2D (2531,1) e café da manhã (2530,0).
 
 ## Ética e segurança
 

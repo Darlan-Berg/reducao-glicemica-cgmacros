@@ -721,6 +721,7 @@ Para cada refeição típica:
 - [x] **C3** — `python -m cgmacros demo --subject ... --artifacts ...` monta o plano via `pipelines.recommend.build_subject_plan` e imprime os 3 dias com oportunidades, redução estimada, confiança, segurança e disclaimer; saída e falha cobertas por testes (2026-11-27).
 - [x] **C4** — `python -m cgmacros demo --subject ... --artifacts ... --json` serializa o mesmo plano com `to_json_text`, valida o JSON resultante com `from_json_text` e é coberto por teste de round-trip (2026-11-27).
 - [x] **C5** — `tests/test_smoke.py` valida o entrypoint `python -m cgmacros --help` e o fluxo `prepare → train-meal → demo → demo --json` com stub das etapas pesadas; suíte completa com 38 testes aprovados (2026-11-27).
+- [x] **C6** — `README.md` finalizado com comandos da CLI, trecho real do JSON, métricas do modelo e do recomendador, limitações atualizadas e disclaimers (2026-11-27).
 
 ### 8.6 Apresentação — 2 h
 

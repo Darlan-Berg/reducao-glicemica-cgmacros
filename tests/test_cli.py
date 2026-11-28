@@ -1,7 +1,9 @@
 from pathlib import Path
+from types import SimpleNamespace
 
 from cgmacros import cli
 from cgmacros.models.json_utils import from_json_text
+from cgmacros.recommender import build_subject_payload
 
 
 def test_prepare_command_runs_pipeline(capsys, monkeypatch, tmp_path: Path):
@@ -63,6 +65,27 @@ def test_prepare_command_reports_pipeline_error(capsys, monkeypatch, tmp_path: P
     assert capsys.readouterr().err.strip() == "erro: dados ausentes"
 
 
+def test_prepare_command_reports_os_error(capsys, monkeypatch, tmp_path: Path):
+    def fake_prepare(data_root: object, out: object) -> dict:
+        raise OSError("sem permissao")
+
+    monkeypatch.setattr(cli, "configure_runtime", lambda: None)
+    monkeypatch.setattr(cli, "prepare", fake_prepare)
+
+    code = cli.main(
+        [
+            "prepare",
+            "--data-root",
+            str(tmp_path / "data"),
+            "--out",
+            str(tmp_path / "artifacts"),
+        ]
+    )
+
+    assert code == 1
+    assert capsys.readouterr().err.strip() == "erro: sem permissao"
+
+
 def ablation_report() -> dict:
     return {
         "selected": "without_activity",
@@ -118,27 +141,47 @@ def test_train_meal_command_reports_training_error(
 
 
 def demo_payload() -> dict:
-    return {
-        "subject": "12",
-        "model": {"iauc_mae": 2012.4, "n_eval": 1211, "n_features": 30},
-        "days": [
-            {
-                "day": day,
-                "opportunities": [
-                    {
-                        "meal_type": "lunch",
-                        "time_window": "12:00-13:00",
-                        "changes": ["reduzir carboidratos em ~20%"],
-                        "predicted_reduction": 991.7,
-                        "confidence": "high",
-                        "safety": {"flags": ["t2d_monitoring"]},
-                    }
-                ],
-            }
-            for day in (1, 2, 3)
-        ],
-        "disclaimer": "estimativa associacional; nao e prescricao medica.",
-    }
+    days = [
+        {
+            "day": day,
+            "opportunities": [
+                {
+                    "meal_type": "lunch",
+                    "time_window": "12:00-13:00",
+                    "current": {
+                        "calories": 700.0,
+                        "carbs_g": 80.0,
+                        "protein_g": 30.0,
+                        "fat_g": 25.0,
+                        "fiber_g": 4.0,
+                    },
+                    "recommended": {
+                        "calories": 700.0,
+                        "carbs_g": 64.0,
+                        "protein_g": 38.0,
+                        "fat_g": 25.0,
+                        "fiber_g": 10.0,
+                    },
+                    "baseline_prediction": 2200.0,
+                    "candidate_prediction": 1208.3,
+                    "time_shift_min": 0,
+                    "confidence": 1.0,
+                    "safety": {
+                        "flags": ["t2d_monitoring"],
+                        "notes": ["nao alterar medicao"],
+                    },
+                }
+            ],
+        }
+        for day in (1, 2, 3)
+    ]
+    return build_subject_payload(
+        "12",
+        days,
+        SimpleNamespace(features=[f"feature_{index}" for index in range(30)]),
+        {"summary": {"mae": 2012.3634871669858, "n": 1211}},
+        generated_at="2026-11-27T12:00:00Z",
+    )
 
 
 def test_demo_command_prints_three_day_plan(capsys, monkeypatch, tmp_path: Path):
@@ -183,6 +226,57 @@ def test_demo_json_command_emits_strict_json(capsys, monkeypatch, tmp_path: Path
     assert code == 0
     assert from_json_text(output) == demo_payload()
     assert "Plano para participante" not in output
+
+
+def test_demo_json_command_validates_decoded_schema(
+    capsys, monkeypatch, tmp_path: Path
+):
+    monkeypatch.setattr(cli, "configure_runtime", lambda: None)
+    monkeypatch.setattr(cli, "build_subject_plan", lambda artifacts, subject: demo_payload())
+    monkeypatch.setattr(
+        cli,
+        "validate_subject_payload",
+        lambda payload: (_ for _ in ()).throw(ValueError("schema invalido")),
+    )
+
+    code = cli.main(
+        [
+            "demo",
+            "--subject",
+            "12",
+            "--artifacts",
+            str(tmp_path / "artifacts"),
+            "--json",
+        ]
+    )
+
+    assert code == 1
+    assert capsys.readouterr().err.strip() == "erro: schema invalido"
+
+
+def test_demo_json_command_rejects_payload_mismatch(
+    capsys, monkeypatch, tmp_path: Path
+):
+    monkeypatch.setattr(cli, "configure_runtime", lambda: None)
+    monkeypatch.setattr(cli, "build_subject_plan", lambda artifacts, subject: demo_payload())
+    monkeypatch.setattr(cli, "validate_subject_payload", lambda payload: None)
+    monkeypatch.setattr(cli, "from_json_text", lambda text: {"subject": "99"})
+
+    code = cli.main(
+        [
+            "demo",
+            "--subject",
+            "12",
+            "--artifacts",
+            str(tmp_path / "artifacts"),
+            "--json",
+        ]
+    )
+
+    assert code == 1
+    assert capsys.readouterr().err.strip() == (
+        "erro: JSON gerado nao corresponde ao payload"
+    )
 
 
 def test_demo_command_reports_missing_plan(capsys, monkeypatch, tmp_path: Path):

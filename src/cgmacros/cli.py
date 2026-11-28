@@ -11,6 +11,7 @@ from .pipelines.prepare import prepare
 from .pipelines.recommend import build_subject_plan
 from .pipelines.report import save_error_analysis, save_feature_importance
 from .pipelines.train_meal import run_ablation
+from .recommender import validate_subject_payload
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -102,7 +103,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "prepare":
         try:
             report = prepare(args.data_root, args.out)
-        except (FileNotFoundError, KeyError, ValueError) as error:
+        except (FileNotFoundError, KeyError, ValueError, OSError) as error:
             print(f"erro: {error}", file=sys.stderr)
             return 1
 
@@ -141,7 +142,10 @@ def main(argv: list[str] | None = None) -> int:
         try:
             if args.json:
                 text = to_json_text(payload)
-                from_json_text(text)
+                decoded = from_json_text(text)
+                validate_subject_payload(decoded)
+                if decoded != payload:
+                    raise ValueError("JSON gerado nao corresponde ao payload")
                 sys.stdout.write(text)
             else:
                 print(format_plan(payload))

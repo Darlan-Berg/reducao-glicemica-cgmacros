@@ -716,11 +716,11 @@ Para cada refeição típica:
 
 **Progresso**
 
-- [x] **C1** — `cli.py` e `__main__.py` expõem `python -m cgmacros prepare --data-root ... --out ...`, chamando `pipelines.prepare.prepare` com configuração determinística e tratamento de erros; saída e falha cobertas por testes (2026-11-27).
+- [x] **C1** — `cli.py` e `__main__.py` expõem `python -m cgmacros prepare --data-root ... --out ...`, chamando `pipelines.prepare.prepare` com configuração determinística e tratamento de `FileNotFoundError`, `KeyError`, `ValueError` e `OSError`; saída e falhas cobertas por testes (2026-11-27).
 - [x] **C2** — `python -m cgmacros train-meal --artifacts ...` executa ablação, salva modelo/métricas e gera relatórios de importância e erro, com saída e falha cobertas por testes (2026-11-27).
 - [x] **C3** — `python -m cgmacros demo --subject ... --artifacts ...` monta o plano via `pipelines.recommend.build_subject_plan` e imprime os 3 dias com oportunidades, redução estimada, confiança, segurança e disclaimer; saída e falha cobertas por testes (2026-11-27).
-- [x] **C4** — `python -m cgmacros demo --subject ... --artifacts ... --json` serializa o mesmo plano com `to_json_text`, valida o JSON resultante com `from_json_text` e é coberto por teste de round-trip (2026-11-27).
-- [x] **C5** — `tests/test_smoke.py` valida o entrypoint `python -m cgmacros --help` e o fluxo `prepare → train-meal → demo → demo --json` com stub das etapas pesadas; suíte completa com 38 testes aprovados (2026-11-27).
+- [x] **C4** — `python -m cgmacros demo --subject ... --artifacts ... --json` serializa o mesmo plano com `to_json_text`, revalida o schema após `from_json_text`, compara o objeto decodificado ao payload original e cobre round-trip, schema inválido e divergência (2026-11-27).
+- [x] **C5** — `tests/test_smoke.py` valida o entrypoint `python -m cgmacros --help` e o fluxo `prepare → train-meal → demo → demo --json` com payload schema-válido e sem extração frágil de stdout; suíte completa com 43 testes aprovados (2026-11-27).
 - [x] **C6** — `README.md` finalizado com comandos da CLI, trecho real do JSON, métricas do modelo e do recomendador, limitações atualizadas e disclaimers (2026-11-27).
 - [x] **C7** — revisão de higiene do repositório: ausência de dados brutos, Parquets/modelos binários e caminhos absolutos no código verificada; `tests/test_repo_hygiene.py` protege os caminhos fixos e a lista de features proibidas; suíte completa com 40 testes aprovados (2026-11-27).
 

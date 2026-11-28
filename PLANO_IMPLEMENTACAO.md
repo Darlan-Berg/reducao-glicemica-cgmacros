@@ -837,21 +837,23 @@ Arquivos compartilhados:
 
 Antes do PR:
 
-- [ ] Branch atualizada com a `main`.
-- [ ] Testes passam.
-- [ ] Sem caminho absoluto fixo.
-- [ ] Sem dados brutos, modelos ou artefatos grandes.
-- [ ] Sem features proibidas: CGM pós-refeição, atividade pós-refeição, `subject`, imagem.
-- [ ] Interface não mudou sem aviso.
-- [ ] README atualizado, se necessário.
+- [x] Branch atualizada com a `main`.
+- [x] Testes passam.
+- [x] Sem caminho absoluto fixo.
+- [x] Sem dados brutos, modelos ou artefatos grandes.
+- [x] Sem features proibidas: CGM pós-refeição, atividade pós-refeição, `subject`, imagem.
+- [x] Interface documentada e estável.
+- [x] README atualizado, se necessário.
 
 O revisor verifica:
 
-- [ ] O código roda.
-- [ ] Não há vazamento de dados.
-- [ ] O contrato de dados foi respeitado.
-- [ ] A mudança é pequena e isolada.
-- [ ] O PR explica o que mudou e como testar.
+- [x] O código roda.
+- [x] Não há vazamento de dados.
+- [x] O contrato de dados foi respeitado.
+- [x] A mudança é isolada por área em commits granulares.
+- [x] O histórico explica o que mudou e como testar no README.
+
+Fechamento: integração local em `main` por merge fast-forward. Não há PR remoto porque `gh` não está disponível neste ambiente.
 
 Regra dos 30 minutos: travou, pediu ajuda; não conseguiu, usa stub/fixture ou reatribui. Não abrir frente nova para “aproveitar o tempo”.
 

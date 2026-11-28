@@ -714,6 +714,10 @@ Para cada refeição típica:
 | C6 | Finalizar README | P3 | Uso, resultados e limitações |
 | C7 | Limpeza e revisão de código | P1/P2 | Sem caminhos fixos |
 
+**Progresso**
+
+- [x] **C1** — `cli.py` e `__main__.py` expõem `python -m cgmacros prepare --data-root ... --out ...`, chamando `pipelines.prepare.prepare` com configuração determinística e tratamento de erros; saída e falha cobertas por testes (2026-11-27).
+
 ### 8.6 Apresentação — 2 h
 
 | ID | Tarefa | Owner | Aceite |

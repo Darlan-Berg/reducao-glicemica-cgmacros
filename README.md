@@ -42,7 +42,7 @@ Configurações de execução:
 
 ## Uso
 
-Neste ponto, instalação, configuração determinística e a preparação em nível de biblioteca (`cgmacros.pipelines.prepare.prepare`) estão disponíveis; as interfaces CLI `prepare`, `train-meal` e `demo` entram em funcionamento com as tarefas seguintes do plano.
+Neste ponto, instalação, configuração determinística e a CLI `prepare` estão disponíveis; as interfaces `train-meal` e `demo` entram em funcionamento com as tarefas seguintes do plano.
 
 ```python
 from cgmacros.pipelines.prepare import prepare

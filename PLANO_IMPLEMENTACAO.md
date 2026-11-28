@@ -722,6 +722,7 @@ Para cada refeição típica:
 - [x] **C4** — `python -m cgmacros demo --subject ... --artifacts ... --json` serializa o mesmo plano com `to_json_text`, valida o JSON resultante com `from_json_text` e é coberto por teste de round-trip (2026-11-27).
 - [x] **C5** — `tests/test_smoke.py` valida o entrypoint `python -m cgmacros --help` e o fluxo `prepare → train-meal → demo → demo --json` com stub das etapas pesadas; suíte completa com 38 testes aprovados (2026-11-27).
 - [x] **C6** — `README.md` finalizado com comandos da CLI, trecho real do JSON, métricas do modelo e do recomendador, limitações atualizadas e disclaimers (2026-11-27).
+- [x] **C7** — revisão de higiene do repositório: ausência de dados brutos, Parquets/modelos binários e caminhos absolutos no código verificada; `tests/test_repo_hygiene.py` protege os caminhos fixos e a lista de features proibidas; suíte completa com 40 testes aprovados (2026-11-27).
 
 ### 8.6 Apresentação — 2 h
 

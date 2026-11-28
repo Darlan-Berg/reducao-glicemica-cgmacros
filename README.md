@@ -16,7 +16,7 @@ Pergunta orientadora:
 
 - 45 participantes e 1.706 refeições.
 - IDs 1–49, com ausência de 24, 25, 37 e 40.
-- Dexcom é o sensor primário; Libre é usado apenas em análise de sensibilidade.
+- Dexcom é o sensor primário. Libre é armazenado separadamente para eventual análise de sensibilidade, mas essa análise não foi implementada nesta versão.
 - Grade temporal comum de 5 min; datas originais foram deslocadas em ±365–720 dias, então dia da semana e estação não são usados.
 - Alvo principal: iAUC positivo de 0–2 h acima da glicemia pré-refeição, em mg/dL·min.
 - Dados brutos ficam fora do Git. Os artefatos processados ficam em `artifacts/processed/`, os modelos em `artifacts/models/` e as métricas em `artifacts/metrics/`.
@@ -24,13 +24,13 @@ Pergunta orientadora:
 ## Instalação
 
 ```bash
-python3.11 -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate
 pip install --upgrade pip
 pip install -e .
 ```
 
-O pacote exige Python `>=3.11`. As dependências também estão listadas em `requirements.txt`. Não instalar PyTorch ou TensorFlow.
+Use o Python `>=3.11` disponível (por exemplo, `python3` ou `python3.11`); o projeto foi validado em Python 3.14. O pacote exige Python `>=3.11`. As dependências também estão listadas em `requirements.txt`. Não instalar PyTorch ou TensorFlow.
 
 Configurações de execução:
 
@@ -78,6 +78,8 @@ Testes e verificação de sintaxe:
 pytest -q
 python -m compileall src
 ```
+
+A suíte não depende de artefatos gerados por `prepare`; os testes de splits usam dados sintéticos.
 
 Trecho de `examples/subject_12.json`:
 
@@ -177,13 +179,13 @@ Trecho de `examples/subject_12.json`:
 - Features permitidas: CGM pré-refeição, macros ajustados, razões de macros, tipo de refeição, horário, dados estáticos e atividade prévia.
 - Features proibidas: CGM pós-refeição, atividade pós-refeição, refeições futuras, `subject`, caminho de imagem e qualquer informação posterior ao início da refeição.
 - Validação com `GroupKFold(n_splits=5)` por participante, sem misturar participantes entre treino e teste.
-- Baselines: média histórica por participante, regressão linear com carboidratos e Ridge com CGM pré-refeição mais carboidratos.
+- Baselines: média por participante (para participantes de teste, usa a média global dos participantes de treino, pois o `GroupKFold` mantém o participante inteiro fora do treino), regressão linear com carboidratos e Ridge com CGM pré-refeição mais carboidratos.
 - Ablação: a variante sem atividade prévia foi selecionada porque teve MAE menor (2010,5 contra 2022,7 mg/dL·min).
 - As maiores importâncias `gain` foram `diabetes_status_t2d`, `meal_type_breakfast` e `fasting_glucose`.
 
 ## Resultados
 
-Métricas out-of-fold em 1.211 refeições elegíveis de 44 participantes:
+Métricas out-of-fold em 1.211 refeições elegíveis de 44 participantes. A tabela reporta a média das métricas por participante; para referência, o MAE e o RMSE pooled são 2033,7 e 2839,1.
 
 | Modelo | MAE | RMSE | Spearman |
 |---|---:|---:|---:|
@@ -207,6 +209,8 @@ A avaliação offline do recomendador aplica as mesmas regras de segurança e re
 - Fibra é zero ou ausente em aproximadamente 34% das refeições; o valor ausente não é imputado automaticamente como zero.
 - Dexcom e Libre apresentam discrepância mediana de −32,2 mg/dL; isso motivou o uso de Dexcom como sensor primário.
 - Fallbacks populacionais têm suporte menor e confiança reduzida em relação às refeições típicas do participante.
+- Modelo único; não há estimativa de incerteza preditiva por ensemble. O campo `confidence` reflete o suporte histórico da refeição típica, não um intervalo de confiança.
+- A análise de sensibilidade com Libre não foi implementada nesta versão; o sensor primário é Dexcom.
 - O erro é maior em T2D (2545,7) e café da manhã (2527,9).
 
 ## Ética e segurança

@@ -15,7 +15,8 @@ def interpolate_short_gaps(
     frequency: str = FREQUENCY,
 ) -> pd.Series:
     spacing = pd.tseries.frequencies.to_offset(frequency).nanos / 60_000_000_000
-    max_bins = max(1, int(max_gap_minutes // spacing))
+    # Uma lacuna de N bins ausentes separa duas leituras por (N + 1) * spacing.
+    max_bins = max(0, int(max_gap_minutes // spacing) - 1)
 
     result = series.astype(float).copy()
     values = result.to_numpy(copy=True)

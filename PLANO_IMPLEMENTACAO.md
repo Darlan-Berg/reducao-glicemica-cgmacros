@@ -90,7 +90,7 @@ O projeto **não** recomenda atividades físicas. Atividade é usada apenas como
 
 - 1.706 refeições.
 - 98,8% têm Dexcom antes e 2 h depois.
-- 14,7% têm outra refeição em até 2 h.
+- 14,7% têm outra refeição anterior em até 2 h; 25,6% têm outra refeição em até 2 h em qualquer direção (métrica adotada na implementação).
 - 97,4% têm macros positivos.
 - Fibra zero ou ausente em aproximadamente 34%.
 - 45 refeições com calorias não positivas.
@@ -170,8 +170,7 @@ cgmacros-recommender/
   pyproject.toml
   requirements.txt
   .gitignore
-  config/
-    default.yaml
+  config/ (opcional; a implementação usa `src/cgmacros/config.py` com variáveis `CGMACROS_*`)
   src/cgmacros/
     __init__.py
     __main__.py
@@ -519,7 +518,7 @@ Para cada refeição típica:
 7. Limitar a no máximo 2 grupos de macros alterados por candidato.
 8. Descartar candidatos extremos:
    - carboidratos abaixo de 20 g;
-   - calorias abaixo de 70% do original;
+   - calorias abaixo de 90% do original (`MIN_CALORIE_RATIO`), para manter o filtro de ±10% de calorias;
    - qualquer macro negativo.
 9. Se nenhum candidato passar, retornar “sem mudança”.
 
@@ -681,12 +680,12 @@ Para cada refeição típica:
 **Progresso**
 
 - [x] **M1** — `features/meal.py` monta 37 features para 1.211 refeições elegíveis (alvo válido sem sobreposição) de 44 participantes, sem `subject`, timestamp, alvos, CGM pós-refeição ou atividade pós-refeição na matriz; `time_since_last_meal_min` usa o histórico completo de refeições (2026-11-27).
-- [x] **M2** — `models/baselines.py` avalia média por participante, linear de carboidratos e Ridge com CGM pré-refeição + carboidratos nos folds D8; MAE por participante em 44 participantes persistido para os três baselines, com melhor baseline de 2487,8 mg/dL·min (2026-11-27).
+- [x] **M2** — `models/baselines.py` avalia média por participante, linear de carboidratos e Ridge com CGM pré-refeição + carboidratos nos folds D8; MAE por participante em 44 participantes persistido para os três baselines, com melhor baseline de 2488,96 mg/dL·min (2026-11-27).
 - [x] **M3** — `models/meal.py` treina XGBoost com os folds D8, escolhe a transformação por MAE (`identity` nesta execução) e salva modelo, features, métricas e previsões; MAE 2022,7 mg/dL·min com atividade e 2010,5 no artefato final após M4 (2026-11-27).
 - [x] **M4** — ablação com/sem atividade prévia registrada em `ablation.json`; MAE 2022,7 com atividade e 2010,5 sem atividade, com variante sem atividade selecionada em caso de piora ou empate e modelo/features atualizados (2026-11-27).
 - [x] **M5** — `models/artifacts.py` salva e recarrega `meal.joblib` + `meal_features.json` com validação de features/transformação e `predict_with_bundle()` aplicando a inversão correta; bundle final com 30 features (sem atividade) e round-trip coberto por teste automatizado (2026-11-27).
 - [x] **M6** — `models/explain.py` extrai importância `gain` do XGBoost final e `pipelines/report.py` salva `feature_importance.json` ordenado; maiores contribuições: `diabetes_status_t2d` (21,0%), `meal_type_breakfast` (19,4%) e `fasting_glucose` (5,9%) (2026-11-27).
-- [x] **M7** — `pipelines/report.py` salva `error_analysis.json` com MAE médio por participante, viés e MAE linha a linha por status, tipo de refeição e combinação; maior erro em T2D (2531,1) e café da manhã (2530,0) (2026-11-27).
+- [x] **M7** — `pipelines/report.py` salva `error_analysis.json` com MAE médio por participante, viés e MAE linha a linha por status, tipo de refeição e combinação; maior erro em T2D (2545,7) e café da manhã (2527,9) (2026-11-27).
 
 ### 8.4 Recomendador — 10 h
 
@@ -888,7 +887,8 @@ O projeto no servidor é a raiz operacional; o clone do GitHub é uma pasta dent
 |---|---|---|
 | `repo/` | Clone Git, código, `.git` | Dados, artefatos de treino |
 | `runs/<sha>/` | Código do commit, testes, README, config | Dados, modelos, venv |
-| `artifacts/<sha>/` | `processed/`, `models/`, `metrics/`, `examples/`, `run_metadata.json` | Código-fonte |
+| `artifacts/<sha>/` | `processed/`, `models/`, `metrics/`, `run_metadata.json` | Código-fonte |
+| `examples/` | Exemplo versionado `subject_12.json` | Dados brutos, artefatos de treino |
 | `data/` | Dados brutos e checksums | Código, artefatos |
 | `venv/` | Pacotes Python | Código, dados |
 | `artifacts/current` | Symlink para o artefato validado | Cópia física |
@@ -930,9 +930,10 @@ Regras:
 
 ```bash
 sudo apt update
-sudo apt install -y python3.11 python3.11-venv
+sudo apt install -y python3 python3-venv
 
-python3.11 -m venv .venv
+# Usar qualquer interpretador >=3.11 disponível (por exemplo, python3 ou python3.11).
+python3 -m venv .venv
 source .venv/bin/activate
 pip install --upgrade pip
 pip install -e .

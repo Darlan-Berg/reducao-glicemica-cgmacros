@@ -20,12 +20,9 @@ __pycache__/
 # Artefatos, modelos e execucoes
 /artifacts/*
 !/artifacts/metrics/
-!/artifacts/examples/
 !/artifacts/models/
 /artifacts/metrics/*
 !/artifacts/metrics/*.json
-/artifacts/examples/*
-!/artifacts/examples/*.json
 /artifacts/models/*
 !/artifacts/models/meal_features.json
 /runs/

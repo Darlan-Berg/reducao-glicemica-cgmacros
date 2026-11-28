@@ -135,6 +135,12 @@ def test_write_subject_payload_is_strict_and_round_trips(tmp_path):
         ),
         (
             lambda value: value["days"][0]["opportunities"][0].__setitem__(
+                "predicted_reduction", 300.1
+            ),
+            "inconsistente",
+        ),
+        (
+            lambda value: value["days"][0]["opportunities"][0].__setitem__(
                 "confidence", "unknown"
             ),
             "confidence",

@@ -175,7 +175,7 @@ def validate_subject_payload(payload: Any) -> None:
                 opportunity["predicted_iauc_current"]
                 - opportunity["predicted_iauc_recommended"]
             )
-            if abs(float(opportunity["predicted_reduction"]) - reduction) > 0.11:
+            if abs(float(opportunity["predicted_reduction"]) - reduction) > 0.05:
                 raise ValueError(f"{path}.predicted_reduction: valor inconsistente")
             _require_string(opportunity["confidence"], f"{path}.confidence")
             if opportunity["confidence"] not in CONFIDENCE_LEVELS:

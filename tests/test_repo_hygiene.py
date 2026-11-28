@@ -2,7 +2,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from cgmacros.data.splits import load_splits
+from cgmacros.data.splits import build_splits, load_splits, save_splits
 from cgmacros.features.meal import FEATURE_COLUMNS, FORBIDDEN_COLUMNS
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -70,8 +70,10 @@ def test_tracked_files_exclude_raw_data_and_binaries():
     assert offenders == []
 
 
-def test_splits_have_no_subject_leakage():
-    splits = load_splits(ROOT / "artifacts" / "processed" / "splits.json")
+def test_splits_have_no_subject_leakage(tmp_path: Path):
+    subjects = [str(subject) for subject in range(1, 46)]
+    path = save_splits(build_splits(subjects), tmp_path / "splits.json")
+    splits = load_splits(path)
     folds = splits["folds"]
     all_subjects = {
         str(subject)

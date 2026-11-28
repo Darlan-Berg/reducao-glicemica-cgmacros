@@ -28,7 +28,7 @@ Antes dos passos 3 em diante, o usuário deve fornecer:
 - `DATA_ROOT`: caminho absoluto do diretório que contém `bio.csv` e as pastas `CGMacros-<id>/`.
 - Se o repositório ainda não estiver clonado: a URL real do repositório.
 
-Se o repositório já estiver no servidor, `DATA_ROOT` é a única informação obrigatória.
+Se o repositório já estiver no servidor, `DATA_ROOT` é a única informação obrigatória. O caminho deve ser fornecido no momento da execução; não versionar caminhos locais neste arquivo.
 
 ## Protocolo para o opencode
 
@@ -43,21 +43,21 @@ git status --short --branch --untracked-files=all
 git remote -v
 git log -1 --oneline --decorate
 python3 --version
-command -v python3.11 || true
+command -v python3 || true
 command -v git
 ```
 
 Critérios:
 
 - `git rev-parse --show-toplevel` deve apontar para este repositório.
-- `python3.11` deve existir. Se não existir, usar outro Python desde que `python3 --version` seja `>=3.11`; caso contrário, parar.
+- `python3 --version` deve ser `>=3.11`. Se `python3` não existir ou for mais antigo, usar outro interpretador `>=3.11`; caso contrário, parar.
 - Ignorar `?? SERVIDOR.md` na checagem inicial de sujeira.
 - Se houver outros arquivos versionados modificados, parar e perguntar.
 
 ### Passo 1 — Criar ou reutilizar o ambiente virtual
 
 ```bash
-source .venv/bin/activate 2>/dev/null || python3.11 -m venv .venv
+source .venv/bin/activate 2>/dev/null || python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install -e .
@@ -314,7 +314,7 @@ Não são requisitos exatos; o projeto declara limites inferiores em `pyproject.
 
 | Sintoma | Ação |
 |---|---|
-| `python3.11: command not found` | usar outro Python `>=3.11`; se não houver, parar e informar |
+| `python3: command not found` ou versão `<3.11` | usar outro Python `>=3.11`; se não houver, parar e informar |
 | `python -m pip check` com conflito | parar e reportar o conflito; não forçar reinstalação |
 | `dados ausentes` no Passo 2 | conferir `DATA_ROOT` com o usuário |
 | contagens diferentes de `45/1706/1645` | parar e reportar; não continuar o treino |

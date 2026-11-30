@@ -1,225 +1,112 @@
 # CGMacros Meal Recommender
 
-## Problema
+Este projeto usa dados de glicose e alimentação do CGMacros para prever a resposta glicêmica após uma refeição. A partir dessa previsão, ele simula pequenas mudanças nos nutrientes ou no horário e monta um plano de 3 dias, com até 2 sugestões por dia.
 
-Dado o histórico de **6 dias** de um participante, o projeto recomenda **1–2 oportunidades de mudança alimentar por dia** para os **3 dias seguintes**, no nível de **nutrientes e timing**, com o objetivo de reduzir a exposição glicêmica pós-prandial.
+A pergunta do trabalho é a seguinte.
 
-Pergunta orientadora:
+> Quais mudanças nos nutrientes ou no horário das refeições, com calorias parecidas, estão associadas a uma menor resposta glicêmica prevista para um participante?
 
-> Quais mudanças aproximadamente isocalóricas na composição e no horário das refeições tendem a reduzir o iAUC pós-prandial dos próximos 3 dias, para este participante?
+A resposta glicêmica é medida pelo iAUC, que considera o quanto a glicose ficou acima do valor anterior à refeição durante as 2 horas seguintes. As reduções apresentadas são estimativas do modelo. Elas não foram testadas com pessoas que seguiram as sugestões.
 
-**Escopo:** preparação de dados, modelo de refeição, recomendador de hábitos alimentares, CLI Python, README e teste smoke.
+O projeto não recomenda alimentos, receitas, cardápios, atividade física ou mudanças em medicamentos. Ele também não prevê a glicose ao longo dos próximos dias.
 
-**Fora do escopo:** recomendação de atividade física, previsão de TIR/TBR/TAR, alimentos específicos, receitas, cardápios fechados, índice/carga glicêmica, sódio, grupos alimentares, fotos de refeições, microbioma, ajuste de medicação, alegação causal, deep learning e demo interativa. Atividade é usada apenas como contexto pré-refeição.
+## Documentação
 
-## Dados
+| Documento | Conteúdo |
+|---|---|
+| [Metodologia](docs/metodologia.md) | Dados, cálculo do iAUC, modelo, validação, sugestões e regras de segurança |
+| [Resultados](docs/resultados.md) | Métricas, comparações, simulação e limites de interpretação |
+| [Guia de desenvolvimento](docs/guia-desenvolvimento.md) | Instalação, comandos, organização do código, arquivos e testes |
+| [Plano de implementação](PLANO_IMPLEMENTACAO.md) | Registro do planejamento e das decisões do projeto |
+| [Execução no servidor](SERVIDOR.md) | Procedimento usado no servidor |
+| [Exemplo em JSON](examples/subject_12.json) | Plano de 3 dias do participante 12 |
 
-- 45 participantes e 1.706 refeições.
-- IDs 1–49, com ausência de 24, 25, 37 e 40.
-- Dexcom é o sensor primário. Libre é armazenado separadamente para eventual análise de sensibilidade, mas essa análise não foi implementada nesta versão.
-- Grade temporal comum de 5 min; datas originais foram deslocadas em ±365–720 dias, então dia da semana e estação não são usados.
-- Alvo principal: iAUC positivo de 0–2 h acima da glicemia pré-refeição, em mg/dL·min.
-- Dados brutos ficam fora do Git. Os artefatos processados ficam em `artifacts/processed/`, os modelos em `artifacts/models/` e as métricas em `artifacts/metrics/`.
+## Como funciona
+
+1. O comando `prepare` organiza os dados de glicose, refeições, atividade e participantes.
+2. O comando `train-meal` treina e avalia o modelo que prevê o iAUC.
+3. O comando `demo` simula mudanças para um participante e mostra o plano de 3 dias.
+
+A refeição usada como ponto de partida é calculada, sempre que possível, com as refeições elegíveis do próprio participante em uma janela de 6 dias. Se não houver dados suficientes, o projeto usa dados de outros participantes. O treino usa todas as refeições elegíveis, sem o limite de 6 dias.
+
+O modelo final é um XGBoost com 30 features e não usa dados de atividade. Na validação, as refeições de um participante nunca aparecem no treino e no teste do mesmo fold. Os detalhes estão na [metodologia](docs/metodologia.md).
 
 ## Instalação
+
+O projeto precisa de Python 3.11 ou mais recente. No Linux ou macOS, execute estes comandos na raiz do repositório.
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install --upgrade pip
-pip install -e .
+python -m pip install --upgrade pip
+python -m pip install -e .
 ```
 
-Use o Python `>=3.11` disponível (por exemplo, `python3` ou `python3.11`); o projeto foi validado em Python 3.14. O pacote exige Python `>=3.11`. As dependências também estão listadas em `requirements.txt`. Não instalar PyTorch ou TensorFlow.
+Estas variáveis de ambiente são opcionais.
 
-Configurações de execução:
-
-| Variável | Padrão | Descrição |
+| Variável | Padrão | Uso |
 |---|---:|---|
-| `CGMACROS_SEED` | `42` | Semente global para Python e NumPy |
-| `CGMACROS_N_JOBS` | `4` | Paralelismo usado pelo modelo |
-| `CGMACROS_LOG_LEVEL` | `INFO` | Nível de log da CLI |
+| `CGMACROS_SEED` | `42` | Seed do Python, do NumPy e do XGBoost |
+| `CGMACROS_N_JOBS` | `4` | Número de threads do XGBoost |
+| `CGMACROS_LOG_LEVEL` | `INFO` | Nível do log |
 
 ## Uso
 
-O pipeline completo é executado pela CLI:
+Os dados brutos, os arquivos preparados e o modelo treinado não estão no Git. Em um clone novo, o `demo` só funciona depois que os dados forem obtidos e os comandos `prepare` e `train-meal` forem executados. A estrutura das pastas está no [guia de desenvolvimento](docs/guia-desenvolvimento.md#dados-brutos).
 
 ```bash
-python -m cgmacros prepare \
-  --data-root /caminho/para/CGMacros \
-  --out artifacts
-
-python -m cgmacros train-meal \
-  --artifacts artifacts
-
-python -m cgmacros demo \
-  --subject 12 \
-  --artifacts artifacts
-
-python -m cgmacros demo \
-  --subject 12 \
-  --artifacts artifacts \
-  --json
+python -m cgmacros prepare --data-root /caminho/para/CGMacros --out artifacts
+python -m cgmacros train-meal --artifacts artifacts
+python -m cgmacros demo --subject 12 --artifacts artifacts
 ```
 
-`prepare` salva os Parquets processados, `splits.json` e `qc.json`. `train-meal` executa a ablação, salva o bundle final e gera as métricas e análises de erro. `demo` imprime um resumo textual do plano; `--json` imprime o mesmo plano em JSON válido.
+O `train-meal` acima sobrescreve os JSONs versionados em `artifacts/`. O guia mostra como usar outra pasta para testes.
 
-A API de preparação também pode ser chamada diretamente:
+Para ver o plano em JSON, use a opção `--json`. Esse formato também mostra os macronutrientes e as notas de segurança.
 
-```python
-from cgmacros.pipelines.prepare import prepare
-
-report = prepare("/caminho/para/CGMacros", "artifacts")
+```bash
+python -m cgmacros demo --subject 12 --artifacts artifacts --json
 ```
 
-Testes e verificação de sintaxe:
+Para executar os testes, use o comando abaixo. Eles não precisam dos dados brutos.
 
 ```bash
 pytest -q
-python -m compileall src
 ```
-
-A suíte não depende de artefatos gerados por `prepare`; os testes de splits usam dados sintéticos.
-
-Trecho de `examples/subject_12.json`:
-
-```json
-{
-  "subject": "12",
-  "generated_at": "2026-11-27T12:00:00Z",
-  "model": {
-    "iauc_mae": 2010.5,
-    "n_eval": 1211,
-    "n_features": 30
-  },
-  "days": [
-    {
-      "day": 1,
-      "opportunities": [
-        {
-          "meal_type": "lunch",
-          "time_window": "13:42-14:42",
-          "current": {
-            "calories": 563.25,
-            "carbs_g": 59.5,
-            "protein_g": 38.0,
-            "fat_g": 19.25,
-            "fiber_g": 8.0
-          },
-          "recommended": {
-            "calories": 563.25,
-            "carbs_g": 59.5,
-            "protein_g": 38.0,
-            "fat_g": 19.25,
-            "fiber_g": 8.0
-          },
-          "changes": [
-            "antecipar horário em 30 min"
-          ],
-          "predicted_iauc_current": 4729.2,
-          "predicted_iauc_recommended": 3693.4,
-          "predicted_reduction": 1035.8,
-          "confidence": "high",
-          "safety": {
-            "flags": [
-              "t2d_monitoring"
-            ],
-            "notes": [
-              "não alterar medicação",
-              "mudanças alimentares exigem acompanhamento",
-              "não prometer perda de peso"
-            ]
-          }
-        },
-        {
-          "meal_type": "breakfast",
-          "time_window": "08:52-09:52",
-          "current": {
-            "calories": 446.5,
-            "carbs_g": 66.0,
-            "protein_g": 22.0,
-            "fat_g": 10.5,
-            "fiber_g": 0.0
-          },
-          "recommended": {
-            "calories": 446.5,
-            "carbs_g": 66.0,
-            "protein_g": 22.0,
-            "fat_g": 10.5,
-            "fiber_g": 5.0
-          },
-          "changes": [
-            "aumentar fibra em ~5 g"
-          ],
-          "predicted_iauc_current": 7394.9,
-          "predicted_iauc_recommended": 6236.6,
-          "predicted_reduction": 1158.3,
-          "confidence": "high",
-          "safety": {
-            "flags": [
-              "t2d_monitoring"
-            ],
-            "notes": [
-              "não alterar medicação",
-              "mudanças alimentares exigem acompanhamento",
-              "não prometer perda de peso"
-            ]
-          }
-        }
-      ]
-    }
-  ],
-  "disclaimer": "Estimativa associacional; não é prescrição médica."
-}
-```
-
-## Modelo
-
-- Regressão do iAUC por refeição com XGBoost e parâmetros fixos, transformação `identity` e 30 features no bundle final.
-- Features permitidas: CGM pré-refeição, macros ajustados, razões de macros, tipo de refeição, horário, dados estáticos e atividade prévia.
-- Features proibidas: CGM pós-refeição, atividade pós-refeição, refeições futuras, `subject`, caminho de imagem e qualquer informação posterior ao início da refeição.
-- Validação com `GroupKFold(n_splits=5)` por participante, sem misturar participantes entre treino e teste.
-- Baselines: média por participante (para participantes de teste, usa a média global dos participantes de treino, pois o `GroupKFold` mantém o participante inteiro fora do treino), regressão linear com carboidratos e Ridge com CGM pré-refeição mais carboidratos.
-- Ablação: a variante sem atividade prévia foi selecionada porque teve MAE menor (2010,5 contra 2022,7 mg/dL·min).
-- As maiores importâncias `gain` foram `diabetes_status_t2d`, `meal_type_breakfast` e `fasting_glucose`.
 
 ## Resultados
 
-Métricas out-of-fold em 1.211 refeições elegíveis de 44 participantes. A tabela reporta a média das métricas por participante; para referência, o MAE e o RMSE pooled são 2033,7 e 2839,1.
+A avaliação do modelo usa 1.211 refeições de 44 participantes. Os valores são médias por participante, calculadas com previsões out-of-fold. MAE e RMSE estão em mg/dL·min.
 
 | Modelo | MAE | RMSE | Spearman |
 |---|---:|---:|---:|
-| Média por participante | 2541,8 | 3062,8 | — |
-| Carboidratos | 2489,7 | 3010,0 | 0,3525 |
-| CGM pré + carboidratos | 2489,0 | 3008,4 | 0,2122 |
+| Média das refeições de treino | 2541,8 | 3062,8 | não calculado |
+| Regressão com carboidratos | 2489,7 | 3010,0 | 0,3525 |
+| Ridge com glicose anterior e carboidratos | 2489,0 | 3008,4 | 0,2122 |
 | XGBoost com atividade | 2022,7 | 2577,2 | 0,5837 |
-| XGBoost sem atividade | 2010,5 | 2576,2 | 0,6010 |
+| XGBoost sem atividade, modelo final | 2010,5 | 2576,2 | 0,6010 |
 
-A avaliação offline do recomendador aplica as mesmas regras de segurança e redução mínima de 5% ao modelo e às heurísticas. O modelo teve 107 grupos elegíveis, redução preditiva média de 1102,0 mg/dL·min e taxa segura de 100%. Em 46 grupos pareados, a redução preditiva média foi 1400,9 mg/dL·min para o modelo contra 916,4 da melhor heurística (`time_minus_30`), ganho de 484,5 mg/dL·min e 11,8 p.p. Os números completos estão em `artifacts/metrics/meal.json`, `artifacts/metrics/ablation.json`, `artifacts/metrics/error_analysis.json` e `artifacts/metrics/recommender_evaluation.json`.
+O MAE do modelo final foi 19,2% menor que o da Ridge, mas a Ridge teve MAE menor em 7 dos 44 participantes. A escolha entre os modelos com e sem atividade usou os mesmos folds desses resultados. Por isso, o MAE pode estar abaixo do erro esperado em novos participantes.
+
+Na simulação do recomendador, 107 das 176 combinações de participante e tipo de refeição tiveram pelo menos uma opção que atendeu aos critérios. O mesmo modelo escolhe as mudanças e calcula as reduções, então esses valores não medem um efeito real na glicose. A explicação completa está em [resultados.md](docs/resultados.md).
 
 ## Limitações
 
-- Refeições são auto-relatadas; macros são estimados.
-- O sistema não recomenda alimentos específicos, receitas ou cardápios.
-- As estimativas são associacionais e não causais; não há contrafactual intervencionista.
-- Não há recomendação nem ajuste de medicação.
-- Atividade é usada apenas como contexto pré-refeição e permanece do horário de referência quando o horário da refeição é deslocado.
-- A amostra tem apenas 45 participantes e 6 dias de histórico por participante.
-- Há sobreposição de refeições em 25,6% dos casos; essas refeições são excluídas do conjunto primário.
-- Fibra é zero ou ausente em aproximadamente 34% das refeições; o valor ausente não é imputado automaticamente como zero.
-- Dexcom e Libre apresentam discrepância mediana de −32,2 mg/dL; isso motivou o uso de Dexcom como sensor primário.
-- Fallbacks populacionais têm suporte menor e confiança reduzida em relação às refeições típicas do participante.
-- Modelo único; não há estimativa de incerteza preditiva por ensemble. O campo `confidence` reflete o suporte histórico da refeição típica, não um intervalo de confiança.
-- A análise de sensibilidade com Libre não foi implementada nesta versão; o sensor primário é Dexcom.
-- O erro é maior em T2D (2545,7) e café da manhã (2527,9).
+- O cálculo do iAUC soma 25 pontos de 5 minutos. É preciso considerar isso ao comparar os valores com outros trabalhos.
+- As métricas não incluem refeições com outra refeição registrada a até 120 minutos.
+- O grupo `t2d` é definido apenas pela HbA1c, sem usar um diagnóstico registrado.
+- O erro muda entre participantes, grupos e tipos de refeição.
+- O projeto não calcula a incerteza das previsões. O campo `confidence` mostra apenas a quantidade de dados usada na refeição típica.
+- O Dexcom é usado nos cálculos. A análise com o Libre não foi feita.
+- Não há teste com uma amostra externa nem avaliação do plano de 3 dias.
+- Há comportamentos do código que ainda precisam de atenção. Eles estão no [guia de desenvolvimento](docs/guia-desenvolvimento.md#limitações-conhecidas-do-código).
 
-## Ética e segurança
+## Segurança
 
-- CGM pré-refeição abaixo de 70 mg/dL bloqueia redução de carboidrato.
-- CGM pré-refeição entre 70 e 90 mg/dL evita redução agressiva e prioriza fibra/proteína.
-- Histórico de TBR acima de 4% sinaliza risco e reduz a agressividade das mudanças.
-- Participantes com T2D recebem aviso de que mudanças alimentares exigem acompanhamento profissional.
-- Não são recomendadas dietas extremas, não se promete perda de peso e não se alega causalidade.
-- O disclaimer aparece na CLI e neste README.
+O programa retira algumas opções com base na glicose anterior à refeição, no histórico abaixo de 70 mg/dL e no tamanho da mudança. Para o grupo `t2d`, o JSON também inclui um aviso sobre acompanhamento. As regras usam dados históricos e podem não ser aplicadas quando faltam leituras. Elas não foram avaliadas clinicamente.
 
-**Disclaimer:** estimativa associacional; não é prescrição médica. Não altere medicação ou tratamento sem orientação de um profissional de saúde.
+**Este projeto não é uma prescrição médica. Não use as sugestões para mudar a alimentação, a medicação ou o tratamento sem orientação de um profissional de saúde.**
+
+## Licença
+
+O arquivo [LICENSE.txt](LICENSE.txt) contém a licença CC BY-NC-SA 4.0. O repositório não informa se ela vale para os dados, para o código ou para os dois.

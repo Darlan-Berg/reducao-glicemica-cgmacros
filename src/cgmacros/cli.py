@@ -11,7 +11,7 @@ from .pipelines.prepare import prepare
 from .pipelines.recommend import build_subject_plan
 from .pipelines.report import save_error_analysis, save_feature_importance
 from .pipelines.train_meal import run_ablation
-from .recommender import validate_subject_payload
+from .recommender import validate_subject_payload, write_subject_html
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -64,10 +64,17 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         help="Diretorio de artefatos",
     )
-    demo_parser.add_argument(
+    output_group = demo_parser.add_mutually_exclusive_group()
+    output_group.add_argument(
         "--json",
         action="store_true",
         help="Imprimir o plano como JSON valido",
+    )
+    output_group.add_argument(
+        "--html",
+        type=Path,
+        metavar="ARQUIVO",
+        help="Salvar o plano como relatorio HTML autocontido",
     )
 
     return parser
@@ -147,9 +154,12 @@ def main(argv: list[str] | None = None) -> int:
                 if decoded != payload:
                     raise ValueError("JSON gerado nao corresponde ao payload")
                 sys.stdout.write(text)
+            elif args.html:
+                destination = write_subject_html(payload, args.html)
+                print(f"relatorio html salvo em {destination}")
             else:
                 print(format_plan(payload))
-        except ValueError as error:
+        except (ValueError, OSError) as error:
             print(f"erro: {error}", file=sys.stderr)
             return 1
         return 0

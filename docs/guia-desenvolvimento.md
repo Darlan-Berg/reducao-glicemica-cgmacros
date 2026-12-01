@@ -114,11 +114,14 @@ Se o treino parar no meio, a pasta pode ficar com arquivos de execuções difere
 ```bash
 python -m cgmacros demo --subject 12 --artifacts artifacts
 python -m cgmacros demo --subject 12 --artifacts artifacts --json
+python -m cgmacros demo --subject 12 --artifacts artifacts --html plano_12.html
 ```
 
 `--subject` e `--artifacts` são obrigatórios. O comando precisa dos quatro Parquets, do `meal.joblib` e do `metrics/meal.json`. O `demo` avalia todos os participantes antes de mostrar o escolhido, o que pode levar mais tempo. Alguns participantes podem não ter uma opção elegível.
 
-Sem `--json`, a saída mostra as mudanças, a redução prevista, a confiança, as flags e o aviso geral. As notas de segurança e os macronutrientes aparecem apenas no JSON. O comando imprime o resultado no terminal e não cria um arquivo. O JSON usa a data e a hora atuais em `generated_at`, então esse campo muda a cada execução.
+Sem flags, a saída mostra as mudanças, a redução prevista, a confiança, as flags e o aviso geral. As notas de segurança e os macronutrientes aparecem apenas no JSON e no HTML. O comando não cria arquivo, exceto com `--html`. O JSON usa a data e a hora atuais em `generated_at`, então esse campo muda a cada execução.
+
+`--html` grava um relatório autocontido, com CSS embutido e sem JavaScript, recursos externos ou dependências novas. O arquivo organiza o plano por dia e por refeição, mostra a tabela de macronutrientes, as mudanças, a comparação do iAUC, a confiança e os itens de segurança. `--json` e `--html` são mutuamente exclusivos. O diretório de destino é criado quando não existe.
 
 ### Códigos de saída
 
@@ -167,6 +170,7 @@ Os caminhos abaixo ficam em `src/cgmacros/`.
 | `recommender/safety.py` | Regras de segurança |
 | `recommender/ranking.py` | Simulação, score e plano de 3 dias |
 | `recommender/output.py` | Textos e validação do JSON |
+| `recommender/html_report.py` | Relatório HTML autocontido do plano |
 | `recommender/evaluation.py` | Simulação usada na comparação do recomendador |
 | `pipelines/prepare.py` | Preparo completo e relatório de qualidade |
 | `pipelines/train_meal.py` e `pipelines/report.py` | Treino, métricas e relatórios |

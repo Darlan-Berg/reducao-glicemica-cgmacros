@@ -68,6 +68,12 @@ Para ver o plano em JSON, use a opção `--json`. Esse formato também mostra os
 python -m cgmacros demo --subject 12 --artifacts artifacts --json
 ```
 
+Para gerar um relatório visual, use `--html` com o caminho do arquivo. O HTML é autocontido, abre no navegador sem servidor e não precisa de internet. As opções `--json` e `--html` não podem ser usadas juntas.
+
+```bash
+python -m cgmacros demo --subject 12 --artifacts artifacts --html plano_12.html
+```
+
 Para executar os testes, use o comando abaixo. Eles não precisam dos dados brutos.
 
 ```bash

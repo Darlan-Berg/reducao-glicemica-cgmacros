@@ -1,6 +1,8 @@
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 from cgmacros import cli
 from cgmacros.models.json_utils import from_json_text
 from cgmacros.recommender import build_subject_payload
@@ -290,3 +292,73 @@ def test_demo_command_reports_missing_plan(capsys, monkeypatch, tmp_path: Path):
 
     assert code == 1
     assert capsys.readouterr().err.strip() == "erro: sem plano para participante 99"
+
+
+def test_demo_html_command_writes_report(capsys, monkeypatch, tmp_path: Path):
+    monkeypatch.setattr(cli, "configure_runtime", lambda: None)
+    monkeypatch.setattr(cli, "build_subject_plan", lambda artifacts, subject: demo_payload())
+    path = tmp_path / "reports" / "plano_12.html"
+
+    code = cli.main(
+        [
+            "demo",
+            "--subject",
+            "12",
+            "--artifacts",
+            str(tmp_path / "artifacts"),
+            "--html",
+            str(path),
+        ]
+    )
+
+    assert code == 0
+    assert path.is_file()
+    text = path.read_text(encoding="utf-8")
+    assert text.startswith("<!DOCTYPE html>")
+    assert "Plano de 3 dias — participante 12" in text
+    assert capsys.readouterr().out.strip() == f"relatorio html salvo em {path}"
+
+
+def test_demo_html_command_reports_write_error(capsys, monkeypatch, tmp_path: Path):
+    monkeypatch.setattr(cli, "configure_runtime", lambda: None)
+    monkeypatch.setattr(cli, "build_subject_plan", lambda artifacts, subject: demo_payload())
+
+    def fake_write(payload: object, path: object) -> None:
+        raise OSError("sem permissao")
+
+    monkeypatch.setattr(cli, "write_subject_html", fake_write)
+
+    code = cli.main(
+        [
+            "demo",
+            "--subject",
+            "12",
+            "--artifacts",
+            str(tmp_path / "artifacts"),
+            "--html",
+            str(tmp_path / "plano.html"),
+        ]
+    )
+
+    assert code == 1
+    assert capsys.readouterr().err.strip() == "erro: sem permissao"
+
+
+def test_demo_rejects_json_and_html_together(monkeypatch, tmp_path: Path):
+    monkeypatch.setattr(cli, "configure_runtime", lambda: None)
+
+    with pytest.raises(SystemExit) as error:
+        cli.main(
+            [
+                "demo",
+                "--subject",
+                "12",
+                "--artifacts",
+                str(tmp_path / "artifacts"),
+                "--json",
+                "--html",
+                str(tmp_path / "plano.html"),
+            ]
+        )
+
+    assert error.value.code == 2
